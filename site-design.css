@@ -168,3 +168,41 @@
 #viewSite .name-bar .wl-pick.off { border-color: var(--border); background: var(--bg); color: #8a94a1; }
 #viewSite .rc-left { padding: 2px 0 0; border: 0; background: none; color: var(--warn); font-size: 14px; font-weight: 600; }
 #viewSite .rc-left.ok { color: var(--success); }
+
+/* 출입 칸 · 업체 확인 질문 — B-2안 (2026-11-30 사장님): 왼쪽 번호 기둥 + 3칸 버튼. 기둥 색 = 상태 */
+#siteFields { counter-reset: askq; }
+#viewSite .frow.ask-card {
+  counter-increment: askq;
+  grid-template-columns: 44px 1fr auto; gap: 0; align-items: start;
+  margin: 10px 12px; padding: 0; border: 1.5px solid #e2e8f0; border-radius: 14px; overflow: hidden; background: #fff;
+}
+#viewSite .frow.ask-card::before {
+  content: counter(askq); grid-column: 1; grid-row: 1 / span 2; align-self: stretch;
+  display: flex; align-items: center; justify-content: center;
+  background: #94a3b8; color: #fff; font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+#viewSite .frow.ask-card.st-ask { border-color: #f59e0b; }
+#viewSite .frow.ask-card.st-ask::before { background: #d97706; }
+#viewSite .frow.ask-card.st-val::before { background: var(--primary-dark); }
+#viewSite .frow.ask-card .flabel { grid-column: 2; grid-row: 1; padding: 12px 6px 0 12px; font-size: 16px; font-weight: 700; line-height: 1.45; color: var(--text); }
+#viewSite .frow.ask-card.is-empty .flabel, #viewSite .chk-frow.ask-card .flabel { color: var(--text); }
+#viewSite .frow.ask-card .fcheck { grid-column: 3; grid-row: 1; margin: 14px 12px 0 0; }
+#viewSite .frow.ask-card .fctl { grid-column: 2 / -1; grid-row: 2; margin: 0; padding: 10px 12px 12px; }
+#viewSite .frow.ask-card .fsrc { display: block; margin-top: 2px; }
+
+.ask-seg { display: grid; grid-template-columns: 1fr 1.4fr 1fr; border: 1.5px solid #cbd5e1; border-radius: 12px; overflow: hidden; background: #fff; }
+.ask-b { min-height: 46px; padding: 0 4px; border: 0; border-right: 1.5px solid #cbd5e1; background: #fff; color: #334155; font-size: 15px; font-family: inherit; }
+.ask-b:last-child { border-right: 0; }
+.ask-b:focus-visible { outline: 3px solid #93c5fd; outline-offset: -3px; }
+.ask-b.no.on { background: #e2e8f0; color: #1e293b; font-weight: 700; }
+.ask-b.ask.on { background: #d97706; color: #fff; font-weight: 700; }
+.ask-b.val.on { background: var(--primary-dark); color: #fff; font-weight: 700; }
+.ask-ans { display: flex; align-items: baseline; gap: 8px; width: 100%; margin-top: 8px; padding: 4px 0; border: 0; background: none; text-align: left; font-family: inherit; }
+.ask-ans .v { color: var(--primary-dark); font-size: 15.5px; font-weight: 700; word-break: break-all; }
+.ask-ans .e { flex: none; color: var(--muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.ask-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ask-chip { min-height: 38px; padding: 0 13px; border: 1.5px solid #cbd5e1; border-radius: 999px; background: #fff; color: var(--text); font-size: 14.5px; font-family: inherit; }
+.ask-chip.pen { border-style: dashed; border-color: #93b4f5; color: var(--primary-dark); font-weight: 700; }
+#viewSite .chk-sec:has(.ask-card) { padding: 4px 0 8px; }
+#viewSite .chk-frow.ask-card .fcheck { display: none; }
+#viewSite .chk-frow.ask-card .flabel { grid-column: 2 / -1; padding-right: 12px; }

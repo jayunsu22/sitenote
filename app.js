@@ -6352,6 +6352,8 @@
       var paintAsk = function () {
         ctl.innerHTML = '';
         var cur = Store.getSite(s.id) || s;
+        var st = askState(Share.fieldValue(cur, f.key), Share.askOn(cur, f.key));
+        row.classList.add('ask-card'); row.classList.remove('st-no', 'st-ask', 'st-val'); row.classList.add('st-' + st);
         ctl.appendChild(askSelect(Share.fieldOpts(state.settings, f.key), Share.fieldValue(cur, f.key), Share.askOn(cur, f.key), f.label, function (kind, val) {
           var p = {}, now = Store.getSite(s.id) || s;
           var memo = f.type === 'select' && now[f.key] ? now[f.key].memo || '' : '';
@@ -7723,30 +7725,45 @@
   /* 칸마다 드롭다운 (2026-11-13 사장님: 따로 있던 '업체 확인' 칸이 헷갈린다 → 현장 칸에 바로).
      맨 위 '안 묻기'(기본) · '❓ 업체에 묻기' · 설정에서 정한 목록 · 지금 값 · '직접 적기…'.
      onPick(kind, 값) — kind: 'no' 안 묻기 · 'ask' 업체에 묻기 · 'val' 값 */
+  /* 3칸 버튼 (2026-11-30 사장님 B-2안: 드롭다운은 눌러서 골라야 해 불편) — [안 묻기] [❓ 업체에 묻기] [✏️ 적기].
+     적기: 설정에서 정한 목록이 있으면 바로 아래에 칩으로 펼치고, 없으면 바로 입력창. 적은 값은 버튼 아래 '→ 값'.
+     onPick(kind, 값) — kind: 'no' 안 묻기 · 'ask' 업체에 묻기 · 'val' 값. 줄 색(번호 기둥)은 askState 로 부른 쪽이 칠한다 */
+  function askState(cur, asked) { return cur ? 'val' : asked ? 'ask' : 'no'; }
   function askSelect(opts, cur, asked, label, onPick) {
-    var sel = document.createElement('select');
-    sel.className = 'ask-sel ' + (cur ? 'val' : asked ? 'ask' : 'off');
-    sel.setAttribute('aria-label', label);
-    var add = function (v, t) { var o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
-    add('__no', '안 묻기');
-    add('__ask', '❓ 업체에 묻기');
-    var list = (opts || []).slice();
-    if (cur && list.indexOf(cur) === -1) list.unshift(cur);
-    list.forEach(function (o) { add('v:' + o, o); });
-    add('__type', '직접 적기…');
-    sel.value = cur ? 'v:' + cur : asked ? '__ask' : '__no';
-    sel.onchange = function () {
-      var v = sel.value;
-      if (v === '__no') onPick('no');
-      else if (v === '__ask') onPick('ask');
-      else if (v === '__type') {
-        modalPrompt(label, cur || '').then(function (t) {
-          t = String(t == null ? '' : t).trim();
-          if (t) onPick('val', t); else sel.value = cur ? 'v:' + cur : asked ? '__ask' : '__no';
-        });
-      } else onPick('val', v.slice(2));
-    };
-    return sel;
+    var st = askState(cur, asked);
+    var box = el2('div', 'ask-pick');
+    var seg = el2('div', 'ask-seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', label);
+    var list = (opts || []).filter(function (o) { return o && o !== cur; });
+    var panel = null, wb = null;
+    function typeIt() {
+      modalPrompt(label, cur || '').then(function (t) { t = String(t == null ? '' : t).trim(); if (t) onPick('val', t); });
+    }
+    function openList() {
+      if (!list.length) { typeIt(); return; }
+      if (panel) { panel.remove(); panel = null; wb.setAttribute('aria-expanded', 'false'); return; }
+      panel = el2('div', 'ask-list');
+      list.forEach(function (o) { var c = el2('button', 'ask-chip', o); c.type = 'button'; c.onclick = function () { onPick('val', o); }; panel.appendChild(c); });
+      var h = el2('button', 'ask-chip pen', '직접 입력…'); h.type = 'button'; h.onclick = typeIt; panel.appendChild(h);
+      box.appendChild(panel); wb.setAttribute('aria-expanded', 'true');
+    }
+    [['no', '안 묻기'], ['ask', '❓ 업체에 묻기'], ['val', '✏️ 적기']].forEach(function (x) {
+      var btn = el2('button', 'ask-b ' + x[0] + (st === x[0] ? ' on' : ''), x[1]); btn.type = 'button';
+      btn.setAttribute('aria-pressed', st === x[0] ? 'true' : 'false');
+      btn.onclick = function () {
+        if (x[0] === 'val') openList();
+        else if (st !== x[0]) onPick(x[0]);
+      };
+      seg.appendChild(btn);
+      if (x[0] === 'val') { wb = btn; if (list.length) btn.setAttribute('aria-expanded', 'false'); }
+    });
+    box.appendChild(seg);
+    if (cur) {
+      var ans = el2('button', 'ask-ans'); ans.type = 'button';
+      ans.appendChild(el2('span', 'v', '→ ' + cur)); ans.appendChild(el2('span', 'e', '고치기'));
+      ans.onclick = typeIt;
+      box.appendChild(ans);
+    }
+    return box;
   }
   // 설정의 질문(문틀·겹치는 공정 …)도 출입 칸 아래에 같은 모양 한 줄씩 — 답은 site.checks[id]
   function renderCheckSection(box, siteId) {
@@ -7760,6 +7777,7 @@
       var a = (s.checks || {})[c.id];
       if (a && a.src) label.appendChild(el2('small', 'fsrc', a.src));
       var ctl = el2('div', 'fctl');
+      row.className += ' ask-card st-' + askState(Share.checkAnswer(s, c.id), Share.askOn(s, c.id));
       ctl.appendChild(askSelect(c.opts, Share.checkAnswer(s, c.id), Share.askOn(s, c.id), Share.checkText(c, s), function (kind, val) {
         var all = Object.assign({}, Store.getSite(siteId).checks || {});
         if (kind === 'val') all[c.id] = { v: val, src: '' }; else delete all[c.id];
