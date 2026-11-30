@@ -1854,7 +1854,8 @@
     // 📞 통화로 확인 — 그만 묻기 (2026-11-13 사장님: 통화로 다 받았는데 또 물었다). 결재함·노트북 모두 이 현장은 안 묻는다
     if (s && str(s.askStop)) return { missing: [], checks: [] };
     var missing = ASK_KEYS.filter(function (k) { return !fieldValue(s, k); });
-    if (!(Array.isArray(s.films) && s.films.some(function (x) { return x && str(x.code); }))) missing.push('films');
+    // 필름 번호를 맨 먼저 묻는다 (2026-12-01 사장님: 가장 중요한 질문) — 질문폼·질문 글 모두 이 순서
+    if (!(Array.isArray(s.films) && s.films.some(function (x) { return x && str(x.code); }))) missing.unshift('films');
     missing = missing.filter(function (k) { return askOn(s, k); });   // 기본 안 물음 (11/13)
     var checks = normalizeChecks((settings || {}).checks).filter(function (c) {
       if (c.off || !str(c.id) || !str(c.text) || !askOn(s, c.id)) return false;

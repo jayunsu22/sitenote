@@ -1487,7 +1487,7 @@ console.log('인원 모집 (2026-11-01)');
     assert.strictEqual(r.done[1].res, '150만원');
     const by = Object.fromEntries(r.next.map((n) => [n.id, n]));
     assert.strictEqual(by['as:b:v1'].res, '문틀 들뜸');
-    assert.strictEqual(by['ask:b'].res, '공동현관·세대 비번·필름 번호·확인 질문 3개');
+    assert.strictEqual(by['ask:b'].res, '필름 번호·공동현관·세대 비번·확인 질문 3개');
     assert.ok(!by['pay:c'] && !by['pay:d']);   // 잔금 받기는 업무보고에 안 올린다 (사장님 11/30: 직접 받음)
     assert.strictEqual(by['film:a'].act, 'film');
     assert.ok(by['film:a'].res.includes('ps035'));
