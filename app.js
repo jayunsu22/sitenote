@@ -1916,6 +1916,7 @@
     var wrap = $('siteFields'); wrap.innerHTML = '';
     paintHideState(s);
     paintPhotoBtn(s);
+    paintAskAuto();
     // 탭으로 나눈 현장 화면 (2026-09-24 B안). 칸이 한 줄로 길게 이어져 한눈에 안 들어와서
     // 위에 요약(날짜·D-day·상태 알약)을 두고, 구역을 탭 다섯 개로 나눈다.
     // 탭은 보이기만 바꾼다 — 모든 칸은 늘 화면(DOM)에 있어서 질문/공유 복사·체크박스는 예전 그대로다
@@ -6848,6 +6849,60 @@
     if (!text) { toast('질문할 항목이 없습니다 (비어있는 항목이 체크돼야 함)'); return; }
     copyText(text, '질문 복사됨 — 업자에게 붙여넣기 하세요');
   };
+  /* ⏰ 업체에 자동 질문 (2026-12-01 사장님: 9시에 혼자 나가지 말고 카톡으로 알려 주면 확인하고 누르겠다).
+     누르면 받는 사람·물을 것을 보여 주고 [⏰ 낮 12시에] 또는 [📨 지금 바로]. 업무일정표(n8n report askQueue)가 그 현장을 백업에서 읽어
+     거래처 카톡방이 있으면 카톡(노트북), 없으면 문자로 질문폼 링크를 보낸다. 예약은 site.askSched = { date } 로 표시 */
+  function askDay(iso) {
+    var t = Share.todayIso(), md = iso.slice(5).replace('-', '/').replace(/^0/, '').replace('/0', '/');
+    return (iso === t ? '오늘' : iso === Share.addDays(t, 1) ? '내일' : '') + '(' + md + ')';
+  }
+  function askNextDay() { return new Date().getHours() < 12 ? Share.todayIso() : Share.addDays(Share.todayIso(), 1); }
+  function paintAskAuto() {
+    var b = $('btnAskAuto'); if (!b) return;
+    var s = Store.getSite(currentSiteId), c = s && Store.getClient(s.clientId);
+    var it = s ? Share.siteAskItems(s, state.settings) : { missing: [], checks: [] };
+    var show = !!(s && c && !Share.isPrivateClient(c) && ownerKeyOn() && (!s.date || s.date >= Share.todayIso()) && (it.missing.length || it.checks.length));
+    b.hidden = !show;
+    if (!show) return;
+    var sch = s.askSched && s.askSched.date >= Share.todayIso() ? s.askSched : null;
+    b.classList.toggle('on', !!sch);
+    b.textContent = sch ? '✅ ' + askDay(sch.date) + ' 낮 12시 자동 질문 예약됨' : '⏰ ' + askDay(askNextDay()) + ' 낮 12시 자동 질문';
+  }
+  $('btnAskAuto').onclick = function () {
+    var s = Store.getSite(currentSiteId); if (!s) return;
+    var sch = s.askSched && s.askSched.date >= Share.todayIso() ? s.askSched : null;
+    if (sch) {
+      if (!confirm(askDay(sch.date) + ' 낮 12시 자동 질문을 취소할까요?')) return;
+      reportPost({ action: 'askQueue', siteId: s.id, when: 'cancel' })
+        .then(function () { Store.updateSite(s.id, { askSched: null }); paintAskAuto(); toast('자동 질문 예약을 취소했어요'); })
+        .catch(function (e) { toast('❌ 취소하지 못했어요 — ' + String(e.message || e).slice(0, 60)); });
+      return;
+    }
+    var c = Store.getClient(s.clientId), who = Share.askTarget(s, c);
+    var items = Share.askFormItems(s, state.settings).map(function (x) { return x.label; });
+    var whoLine = !who ? '<p class="hint" style="color:var(--danger)">❗ 물어볼 담당자가 없어요 — 거래처 담당자(이름·전화)를 먼저 적어 주세요</p>'
+      : '<p><b>받는 사람</b> · ' + esc(who.name) + ' · ' + (who.via === 'kakao' ? '💬 카톡 ' + esc(who.kakaoRoom || (who.client + ' 방')) : '📨 문자 ' + esc(who.phone)) + '</p>';
+    openModal('⏰ 업체에 자동 질문', whoLine +
+      '<p class="hint">질문폼 링크가 나가요. 업체가 고르면 현장 칸에 저절로 들어와요.</p><p><b>물을 것 ' + items.length + '개</b></p><ol class="ask-auto-list">' +
+      items.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>', [
+      { label: '닫기', onClick: closeModal },
+      { label: '지금 바로', onClick: function () { askAutoSend(s.id, 'now'); } },
+      { label: '⏰ 낮 12시에', cls: 'primary', onClick: function () { askAutoSend(s.id, 'noon'); } }]);
+  };
+  function askAutoSend(siteId, when) {
+    var s = Store.getSite(siteId), c = Store.getClient(s.clientId);
+    if (!Share.askTarget(s, c)) { toast('물어볼 담당자가 없어요 — 거래처 담당자를 먼저 적어 주세요'); return; }
+    closeModal();
+    // 질문폼 열쇠가 없는 옛 현장 — 켜져 있는 묻기 칸 하나로 열쇠를 만든다
+    if (!Share.askLink(s)) { var it = Share.siteAskItems(s, state.settings); setAskOn(siteId, it.missing[0] || (it.checks[0] || {}).id, true); }
+    toast(when === 'now' ? '📨 보내는 중…' : '⏰ 예약하는 중…');
+    // 업무일정표는 백업을 읽어 보낸다 — 방금 켠 묻기·열쇠가 백업에 먼저 올라가야 한다
+    Store.flush().then(function () { return reportPost({ action: 'askQueue', siteId: siteId, when: when }); }).then(function (d) {
+      if (when === 'now') { toast('📨 ' + (d.who || '담당자') + '님께 ' + (d.via || '') + ' 보냈어요'); workLog([{ src: 'me', kind: 'reply', title: '출입정보 질문 ' + (d.via || '') + ' 보냄', detail: d.who || '', siteId: siteId }]); }
+      else { Store.updateSite(siteId, { askSched: { date: d.date, at: Date.now() } }); toast('⏰ ' + askDay(d.date) + ' 낮 12시에 자동으로 물어요'); }
+      paintAskAuto();
+    }).catch(function (e) { toast('❌ ' + String(e.message || e).slice(0, 80)); });
+  }
   $('btnCopyShare').onclick = function () {
     var s = Store.getSite(currentSiteId); if (!s) return;
     var keys = checkedKeys().filter(function (k) { return !Share.isEmpty(s, k); });
@@ -7752,6 +7807,7 @@
       patch.askKey = k + Date.now().toString(36).slice(-4);
     }
     Store.updateSite(siteId, patch);
+    if (siteId === currentSiteId) paintAskAuto();
   }
   /* 칸마다 드롭다운 (2026-11-13 사장님: 따로 있던 '업체 확인' 칸이 헷갈린다 → 현장 칸에 바로).
      맨 위 '안 묻기'(기본) · '❓ 업체에 묻기' · 설정에서 정한 목록 · 지금 값 · '직접 적기…'.

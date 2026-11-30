@@ -212,3 +212,9 @@
 #viewSite .film-ask > b { display: block; margin-bottom: 8px; font-size: 15px; color: var(--text); }
 #viewSite .film-ask small { display: block; margin-top: 6px; font-size: 13px; color: var(--muted); }
 .ask-seg.two { grid-template-columns: 1fr 1.4fr; }
+
+/* ⏰ 업체에 자동 질문 (2026-12-01) */
+.btn-ask-auto { flex: 1 0 100%; min-height: 46px; border: 1.5px solid #d97706; border-radius: 10px; background: #fff7ed; color: #9a3412; font-size: 15px; font-weight: 800; }
+.btn-ask-auto.on { border-color: #16a34a; background: #f0fdf4; color: #166534; }
+.btn-ask-auto[hidden] { display: none; }
+.ask-auto-list { margin: 4px 0 0; padding-left: 30px; font-size: 14.5px; line-height: 1.6; }

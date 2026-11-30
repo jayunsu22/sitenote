@@ -474,15 +474,20 @@
      질문폼 열쇠(askKey)도 같이 만든다 — 열쇠가 있어야 업체에 링크가 나간다 */
   function 필름묻기켜기(s) {
     var c = getClient(s.clientId);
-    if (!c || Share.isPrivateClient(c) || s.askFilmInit) return false;
-    s.askOn = Object.assign({}, s.askOn || {}, { films: true });
+    if (!c || Share.isPrivateClient(c) || s.askAllInit) return false;
+    // 2026-12-01 사장님: 필름 번호뿐 아니라 항목 전부 기본 '❓ 업체에 묻기' (출입 칸 + 설정의 업체 확인 질문). 이미 적은 칸은 원래 안 묻는다
+    var ask = Object.assign({}, s.askOn || {});
+    if (!s.askFilmInit) ask.films = true;   // 전에 필름만 켜고 사장님이 끈 현장은 그대로 둔다
+    Share.ASK_KEYS.forEach(function (k) { ask[k] = true; });
+    Share.normalizeChecks(state.settings.checks).forEach(function (q) { if (!q.off && q.id) ask[q.id] = true; });
+    s.askOn = ask;
     if (!/^[a-z0-9]{12,40}$/.test(String(s.askKey || ''))) {
       var b = new Uint8Array(12), k = '';
       (window.crypto || window.msCrypto).getRandomValues(b);
       for (var i = 0; i < b.length; i++) k += (b[i] % 36).toString(36);
       s.askKey = k + Date.now().toString(36).slice(-4);
     }
-    s.askFilmInit = 1;
+    s.askFilmInit = 1; s.askAllInit = 1;
     return true;
   }
   // 이미 있는 현장(시공 전·숨기지 않은 것)에도 한 번씩 켠다 — 앱이 켜질 때 부른다
