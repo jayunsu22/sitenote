@@ -2103,7 +2103,8 @@
       var ds = daysOf(s).map(function (d) { return str(d.date); }).filter(isIsoDate).sort();
       var end = ds[ds.length - 1];
       if (end && !str(s.payDone) && dayDiff(end, tomorrow) >= 1 && dayDiff(end, tomorrow) <= REPORT_PAY_DAYS) {
-        if (!sitePaidAny(s)) next.push({ id: 'pay:' + s.id, kind: 'pay', title: name + ' 잔금 받기', res: '시공 끝 ' + shortDate(end) + ' · 입금 기록 없음', siteId: s.id, act: '' });
+        // 2026-11-30 사장님: 잔금은 예민해서 직접 받는다 → 업무보고·결재함에 '잔금 받기' 를 올리지 않는다
+        // if (!sitePaidAny(s)) next.push({ id: 'pay:' + s.id, kind: 'pay', ... });
       }
       // 내일 — 👤 개인고객 안부·후기 문자 (시공 끝나고 이틀 뒤 아침, 결재해야 나감, 11/5)
       var cust = ownerRows(s.owners)[0];
