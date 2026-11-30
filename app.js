@@ -5,6 +5,7 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var state = Store.load();
+  try { Store.filmAskDefaults(); } catch (e) { /* 필름 번호 묻기 기본값 — 못 켜도 앱은 돈다 */ }
   var currentClientId = state.settings.lastTab || '';
   var currentSiteId = '';
   var checked = {}; // 상세 화면 체크박스 상태 {key: bool} — 화면 진입 시 초기화

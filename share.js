@@ -2090,9 +2090,11 @@
         if (v.done || str(v.date) !== tomorrow) return;
         next.push({ id: 'as:' + s.id + ':' + v.id, kind: 'as', title: name + ' ' + serviceLabel(v) + ' 방문', res: str(v.memo || v.request || '').slice(0, 60), siteId: s.id, act: '' });
       });
-      // 내일 — 출입정보 질문 (시공 7일 전, 공동현관·세대 비번·화장실 빈칸)
+      // 내일 — 출입정보 질문 (시공 7일 전부터 전날까지, 공동현관·세대 비번·화장실·필름 빈칸)
+      // 2026-12-01 사장님: 7일 전 '그날' 에만 카드를 만들어서, 그 뒤에 ❓ 묻기를 켠 금곡동 현장은 영영 안 물었다.
+      // 시공 전날까지 날마다 올린다 — 이미 물은 현장은 업무일정표(run.js)가 '업체 답 없음 — 직접 물어보세요' 로 바꾸고 다시 안 묻는다
       var first = str(s.date);
-      if (isIsoDate(first) && dayDiff(tomorrow, first) === REPORT_ASK_DAYS) {
+      if (isIsoDate(first) && dayDiff(tomorrow, first) >= 1 && dayDiff(tomorrow, first) <= REPORT_ASK_DAYS) {
         // 빈칸(비번·화장실·필름) + 안 받은 업체 확인 질문 (11/5) — 둘 다 없으면 카드 없음. 누구에게·어떻게는 앱이 카드에 붙인다
         var ai = siteAskItems(s, settings), SHORT = { pwLobby: '공동현관', pwUnit: '세대 비번', toilet: '화장실', films: '필름 번호' };
         if (ai.missing.length || ai.checks.length) {

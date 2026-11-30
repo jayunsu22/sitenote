@@ -469,8 +469,36 @@
   function sitesOf(clientId) {
     return Share.sortSites(state.sites.filter(function (s) { return s.clientId === clientId; }));
   }
+  /* 🎞 필름 번호 묻기는 업체 현장이면 처음부터 켠다 (2026-12-01 사장님: 거의 모든 현장에서 묻는 가장 중요한 질문).
+     현장마다 한 번만 켠다(askFilmInit) — 사장님이 끈 뒤에 다시 켜지지 않게. 개인고객은 사장님이 필름을 정하니 안 켠다.
+     질문폼 열쇠(askKey)도 같이 만든다 — 열쇠가 있어야 업체에 링크가 나간다 */
+  function 필름묻기켜기(s) {
+    var c = getClient(s.clientId);
+    if (!c || Share.isPrivateClient(c) || s.askFilmInit) return false;
+    s.askOn = Object.assign({}, s.askOn || {}, { films: true });
+    if (!/^[a-z0-9]{12,40}$/.test(String(s.askKey || ''))) {
+      var b = new Uint8Array(12), k = '';
+      (window.crypto || window.msCrypto).getRandomValues(b);
+      for (var i = 0; i < b.length; i++) k += (b[i] % 36).toString(36);
+      s.askKey = k + Date.now().toString(36).slice(-4);
+    }
+    s.askFilmInit = 1;
+    return true;
+  }
+  // 이미 있는 현장(시공 전·숨기지 않은 것)에도 한 번씩 켠다 — 앱이 켜질 때 부른다
+  function filmAskDefaults() {
+    var today = Share.todayIso(), n = 0;
+    state.sites.forEach(function (s) {
+      if (s.hide || (s.date && s.date < today)) return;
+      if (!필름묻기켜기(s)) return;
+      s.updatedAt = Date.now(); n++;
+      commit({ op: 'upsert', type: 'site', id: s.id, data: s });
+    });
+    return n;
+  }
   function addSite(clientId) {
     var s = blankSite(clientId, Share.nextColor(state.sites, clientId));
+    필름묻기켜기(s);
     state.sites.push(s);
     commit({ op: 'upsert', type: 'site', id: s.id, data: s });
     return s;
@@ -1055,7 +1083,7 @@
     clients: clients, getClient: getClient, addClient: addClient, updateClient: updateClient,
     renameClient: renameClient, reorderClients: reorderClients, deleteClient: deleteClient,
     trashList: trashList, restoreSite: restoreSite, missingFromServer: missingFromServer,
-    getSite: getSite, sitesOf: sitesOf, addSite: addSite, updateSite: updateSite, deleteSite: deleteSite, isBlankSite: isBlankSite, blankSitesOf: blankSitesOf,
+    getSite: getSite, sitesOf: sitesOf, addSite: addSite, filmAskDefaults: filmAskDefaults, updateSite: updateSite, deleteSite: deleteSite, isBlankSite: isBlankSite, blankSitesOf: blankSitesOf,
     setReviewAnswer: setReviewAnswer, toggleReviewTag: toggleReviewTag,
     renameReviewQuestion: renameReviewQuestion, moveReviewQuestion: moveReviewQuestion,
     addStaff: addStaff, removeStaff: removeStaff, setDays: setDays, addDay: addDay, removeDay: removeDay, setDayDate: setDayDate,
