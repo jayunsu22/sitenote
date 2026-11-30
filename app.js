@@ -810,10 +810,19 @@
       }).catch(function () { /* 다음에 */ }).then(function () { if (document.body.contains(el)) customerKakaoWatch(siteId, el); });
     }, 10000);
   }
+  /* 👤 개인고객에게도 업체처럼 질문폼 링크로 (2026-12-01 사장님). 못 받은 칸을 '❓ 묻기' 로 켜서 그 현장 질문폼을 만들고,
+     인사만 고객용으로 바꾼다 (업체용 인사는 '실장님~'). 폼을 못 만들면 예전처럼 문장 질문 */
+  function customerAskText(siteId, keys) {
+    var s = Store.getSite(siteId);
+    keys.forEach(function (k) { if (!Share.askOn(s, k)) { setAskOn(siteId, k, true); s = Store.getSite(siteId); } });
+    var t = Share.askLink(s) ? Share.askQuestion(s, state.settings) : '';
+    if (t) return t.replace(/^[^\n]*\n/, '안녕하세요 섬세한손길입니다 🙂\n');
+    return '안녕하세요 섬세한손길입니다 🙂\n' + (Share.buildQuestion(s, keys, state.settings.questions) || '');
+  }
   function openCustomerKakao(siteId, keys, stat) {
     var s = Store.getSite(siteId), c = Share.privateCustomer(s), room = customerRoom(s);
     if (!room) { toast('고객 이름이나 카톡방 이름을 먼저 적어 주세요'); return; }
-    var text = '안녕하세요 섬세한손길입니다 🙂\n' + (Share.buildQuestion(s, keys, state.settings.questions) || '');
+    var text = customerAskText(siteId, keys);
     openModal('💬 ' + room + ' 방에 카톡', '<p class="hint">노트북이 이름이 정확히 같은 방을 찾아 보냅니다. 노트북이 꺼져 있으면 30분 뒤 취소돼요.</p><textarea id="pcKk" rows="8" class="pc-in" data-no-stamp></textarea>', [
       { label: '닫기', onClick: closeModal },
       { label: '💬 보내기', cls: 'primary', onClick: function () {
@@ -835,7 +844,7 @@
   function openCustomerAsk(siteId, keys) {
     var s = Store.getSite(siteId), c = Share.privateCustomer(s), phone = Share.phoneDigits(c.phone);
     if (phone.length < 9) { toast('고객 연락처를 먼저 적어 주세요'); return; }
-    var text = '안녕하세요 섬세한손길입니다 🙂\n' + (Share.buildQuestion(s, keys, state.settings.questions) || '');
+    var text = customerAskText(siteId, keys);
     openModal('📨 ' + (c.name || '고객') + '님께 문자', '<p class="hint">사장님 폰으로 보냅니다. 답은 앱에 저절로 안 들어가요 — 답이 오면 칸에 적거나 🤖 비서에게 말해 주세요.</p><textarea id="pvAsk" rows="8" class="pc-in" data-no-stamp></textarea>', [
       { label: '닫기', onClick: closeModal },
       { label: '📨 보내기', cls: 'primary', onClick: function () {
