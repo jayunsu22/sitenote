@@ -6427,6 +6427,27 @@
       open.onclick = function () { openLink(link.value); };
       box3.appendChild(link); box3.appendChild(open); ctl.appendChild(box3);
     } else if (f.type === 'films') {
+      /* ❓ 필름 번호 업체에 묻기 (2026-12-01 사장님: 필름 번호를 묻는 스위치가 없어 안 물어졌다 — 11/13 부터 칸마다 '묻기' 를 켠 것만 묻는다).
+         출입 칸과 같은 버튼. 필름 번호를 하나라도 적으면 묻지 않는다 */
+      var 필름묻기 = el2('div', 'film-ask');
+      var 칠하기 = function () {
+        var cur = Store.getSite(s.id) || s, on = Share.askOn(cur, 'films');
+        var 적음 = (cur.films || []).some(function (x) { return x && String(x.code || '').trim(); });
+        필름묻기.innerHTML = '';
+        필름묻기.appendChild(el2('b', '', '필름 번호 업체에 묻기'));
+        var seg = el2('div', 'ask-seg two'); seg.setAttribute('role', 'group');
+        [['no', '안 묻기'], ['ask', '❓ 업체에 묻기']].forEach(function (x) {
+          var 켬 = (x[0] === 'ask') === on;
+          var b = el2('button', 'ask-b ' + x[0] + (켬 ? ' on' : ''), x[1]); b.type = 'button';
+          b.setAttribute('aria-pressed', 켬 ? 'true' : 'false');
+          b.onclick = function () { setAskOn(s.id, 'films', x[0] === 'ask'); s = Store.getSite(s.id) || s; 칠하기(); };
+          seg.appendChild(b);
+        });
+        필름묻기.appendChild(seg);
+        if (on) 필름묻기.appendChild(el2('small', '', 적음 ? '아래에 필름 번호가 적혀 있어 묻지 않아요 — 비우면 물어요' : '업자에게 질문·결재함 출입정보 질문에 필름 번호가 같이 나가요'));
+      };
+      칠하기();
+      row.insertBefore(필름묻기, ctl);   // renderFilms 가 ctl 을 비우므로 그 앞에 둔다
       renderFilms(ctl, s, save);
     } else if (f.type === 'contacts') {
       renderOwners(ctl, s, save);
