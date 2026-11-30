@@ -19,10 +19,17 @@
     .prog { height: 5px; background: #334155; border-radius: 9px; margin-top: 12px; overflow: hidden; }
     .prog i { display: block; height: 100%; width: 0; background: #60a5fa; transition: width .2s; }
     main { padding: 12px 12px 110px; max-width: 560px; margin: 0 auto; }
-    .q { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px 13px 12px; margin-bottom: 10px; }
-    .q.done { border-color: #a7d9b6; }
-    .qt { font-weight: 700; margin-bottom: 9px; }
-    .qt span { color: var(--muted); font-weight: 500; margin-right: 5px; }
+    /* B안 (2026-12-01 사장님): 왼쪽 번호 기둥 — 색 = 상태 (파랑 필름 · 초록 답함 · 회색 아직) */
+    .q { display: grid; grid-template-columns: 42px 1fr; background: var(--card); border: 1.5px solid #e2e8f0; border-radius: 14px; margin-bottom: 12px; overflow: hidden; }
+    .q .n { background: #94a3b8; color: #fff; font-size: 20px; font-weight: 800; display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; transition: background .15s; }
+    .q .in { padding: 12px 12px 13px; min-width: 0; }
+    .q.film { border-color: #93c5fd; }
+    .q.film .n { background: var(--primary); }
+    .q.done .n { background: #16a34a; }
+    .q .tag { display: inline-block; font-size: 12px; font-weight: 800; color: #1d4ed8; background: #dbeafe; border-radius: 6px; padding: 1px 7px; margin-bottom: 5px; }
+    .qt { font-size: 17px; font-weight: 800; line-height: 1.4; margin-bottom: 10px; }
+    .box.free { margin-top: 10px; }
+    .box.free::placeholder, textarea.box::placeholder { color: #9aa3b0; }
     .chips { display: flex; flex-wrap: wrap; gap: 8px; }
     .chip { min-height: 44px; padding: 0 15px; border: 1.5px solid var(--border); border-radius: 999px; background: #fff; color: var(--text); font: inherit; font-size: 15px; }
     .chip.on { border-color: var(--primary); background: var(--primary-soft); color: #1d4ed8; font-weight: 700; }
@@ -81,8 +88,11 @@
         [].forEach.call(main.children, function (card, i) { card.classList.toggle('done', !!String(ans[data.items[i].id] || '').trim()); });
       }
       data.items.forEach(function (q, idx) {
-        var card = el('div', 'q');
-        var qt = el('div', 'qt'); qt.appendChild(el('span', '', String(idx + 1))); qt.appendChild(document.createTextNode(q.label)); card.appendChild(qt);
+        var 카드 = el('div', 'q' + (q.id === 'films' ? ' film' : ''));
+        카드.appendChild(el('div', 'n', String(idx + 1)));
+        var card = el('div', 'in'); 카드.appendChild(card);
+        if (q.id === 'films') card.appendChild(el('span', 'tag', '가장 중요'));
+        var qt = el('div', 'qt', q.label); card.appendChild(qt);
         var input = null;
         if (q.type === 'pw') {
           input = el('input', 'box pw'); input.type = 'text'; input.inputMode = 'text'; input.autocomplete = 'off'; input.placeholder = '비번 (예: 1234#)';
@@ -96,21 +106,17 @@
             ans[q.id] = ans[q.id] === o ? '' : o;
             [].forEach.call(chips.querySelectorAll('.chip'), function (x) { x.classList.toggle('on', x.textContent === ans[q.id]); });
             if (input) input.value = '';
-            if (free) { free.value = ''; free.hidden = true; }
+            if (free) free.value = '';
             sync();
           };
           chips.appendChild(c);
         });
-        if (q.type === 'choice' && q.free) {
-          var etc = el('button', 'chip etc', '직접 쓰기'); etc.type = 'button';
-          etc.onclick = function () { free.hidden = false; free.focus(); };
-          chips.appendChild(etc);
-        }
         if ((q.opts || []).length || q.type === 'choice') card.appendChild(chips);
         if (q.type === 'text' || (q.type === 'choice' && q.free)) {
-          free = el(q.type === 'text' ? 'textarea' : 'input', 'box'); free.placeholder = q.type === 'text' ? '적어 주세요' : '직접 적어 주세요';
-          if (q.type === 'text') free.rows = 3; else free.type = 'text';
-          free.hidden = q.type !== 'text';
+          // '직접 쓰기' 는 누르지 않고 바로 쓰는 칸 (2026-12-01 사장님) — 보기를 고르면 비워지고, 쓰면 보기가 풀린다
+          free = el(q.type === 'text' ? 'textarea' : 'input', 'box free');
+          free.placeholder = q.id === 'films' ? '예: 방문·문틀 LS205 / 거실샤시 PS010' : q.type === 'text' ? '적어 주세요' : '직접 쓰기';
+          if (q.type === 'text') free.rows = 3; else { free.type = 'text'; free.autocomplete = 'off'; }
           card.appendChild(free);
           input = input || free;
         }
@@ -120,7 +126,7 @@
           sync();
         });
         if (q.sent) card.appendChild(el('div', 'sent', '✔ 이미 보냄 — 바뀌었으면 다시 골라 주세요'));
-        main.appendChild(card);
+        main.appendChild(카드);
       });
       send.onclick = function () {
         send.disabled = true; send.textContent = '보내는 중…';
