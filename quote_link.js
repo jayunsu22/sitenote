@@ -38,10 +38,10 @@
   }
   function is정산(code) { return /^s:/.test(str(code)); }
   function is1분(code) { return /^1:/.test(str(code)); }
-  // 1분견적은 열어 볼 공개 주소가 없다 → '' (화면에서 열기·링크 복사 버튼을 숨긴다)
+  // 1분견적도 방문견적 견적서 화면(/q/<번호>)으로 연다 (12/03) — 한글이라 주소에 넣을 때 인코딩
   function 보기주소(code) {
     var c = str(code);
-    return is1분(c) ? '' : is정산(c) ? SETTLE_VIEW_URL + c.slice(2) : VIEW_URL + c;
+    return is1분(c) ? VIEW_URL + encodeURIComponent(c.slice(2)) : is정산(c) ? SETTLE_VIEW_URL + c.slice(2) : VIEW_URL + c;
   }
   function 짧은주소(code) { var c = str(code); return is1분(c) ? '1분견적 ' + c.slice(2) : is정산(c) ? '/s/' + c.slice(2) : '/q/' + c; }
 

@@ -2142,7 +2142,7 @@
     // 정산 견적서(/s/, 2026-11-12) 는 현장업무 품목으로 만든 견적이라 '시공품목 자동 선택' 이 필요 없고,
     // 수정은 방문견적이 아니라 그 현장의 정산견적 화면에서 한다
     var 정산 = QuoteLink.is정산(code);
-    // 1분견적 번호로 이은 것 (12/03): 공개 견적서 주소가 없어 열기·링크 복사·수정은 없다
+    // 1분견적 번호로 이은 것 (12/03): 견적서 열기·링크 복사는 /q/<번호>, 수정은 1분견적 카드에서 해서 여기엔 없다
     var 일분 = QuoteLink.is1분 && QuoteLink.is1분(code);
     var btn = function (k, label) { return '<button type="button" data-k="' + k + '">' + label + '</button>'; };
     var 그리기 = function (내용) {
@@ -2152,8 +2152,8 @@
           (일분 ? '' : 정산
             ? (s.adminId ? btn('edit', '✏️ 정산 견적서 수정하기<small>정산견적 화면에서 고칩니다 · 다시 발행하면 새 견적서</small>') : '')
             : btn('edit', '✏️ 견적서 수정하기<small>방문견적에서 이 견적을 불러와 고칩니다 · 다시 발행하면 새 견적서</small>')) +
-          (일분 ? '' : btn('copy', '📋 견적서 링크 복사<small>카톡·문자로 다른 사람에게 보낼 때</small>') +
-            btn('open', '🔗 견적서 열기<small>발행된 견적서를 새 창으로</small>')) +
+          btn('copy', '📋 견적서 링크 복사<small>카톡·문자로 다른 사람에게 보낼 때</small>') +
+          btn('open', '🔗 견적서 열기<small>발행된 견적서를 새 창으로</small>') +
           btn('change', '🔁 다른 견적서로 바꾸기') +
           btn('unlink', '✕ 견적서 연결 해제') +
         '</div>', [{ label: '닫기', cls: 'primary', onClick: closeModal }]);
@@ -2219,7 +2219,10 @@
             '</span><em>' + (x.금액 ? esc(원화(x.금액)) : '') + '</em></div>';
         });
       });
-      그리기('<div class="qv-box">' + html + '</div>');
+      그리기('<div class="qv-box qv-open" role="link" tabindex="0" title="눌러서 견적서 열기">' + html + '<div class="qv-tap">🔗 눌러서 견적서 열기</div></div>');
+      // 내역 상자를 눌러도 견적서가 열린다 (12/03 사장님: 눌렀는데 안 열린다)
+      var 상자 = $('modalBody').querySelector('.qv-open');
+      if (상자) 상자.onclick = function () { window.open(QuoteLink.보기주소(code), '_blank'); };
     }, function (e) {
       그리기('<p class="hint admin-err">⚠ 견적 내역을 못 받았습니다 (' + esc(e.message) + ')</p>');
     });

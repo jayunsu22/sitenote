@@ -162,14 +162,14 @@ test('견적품목들 / 방수추정', () => {
 
   /* 1분견적 번호 (2026-12-03 사장님): 카드의 '1130가172838' 로도 잇는다 → '1:1130가172838' */
   console.log('1분견적 번호');
-  test('코드뽑기: 1분견적 번호 → 1:번호, 보기주소 없음', () => {
+  test('코드뽑기: 1분견적 번호 → 1:번호, 보기주소는 /q/<번호>', () => {
     assert.strictEqual(Q.코드뽑기('1130가172838'), '1:1130가172838');
     assert.strictEqual(Q.코드뽑기(' 1130 가 172838 '), '1:1130가172838');
     assert.strictEqual(Q.코드뽑기('1:1130가172838'), '1:1130가172838');
     assert.strictEqual(Q.코드뽑기('1130가17283'), '');
     assert.strictEqual(Q.is1분('1:1130가172838'), true);
     assert.strictEqual(Q.is정산('1:1130가172838'), false);
-    assert.strictEqual(Q.보기주소('1:1130가172838'), '');
+    assert.strictEqual(Q.보기주소('1:1130가172838'), 'https://songil.netlify.app/q/1130%EA%B0%80172838');
     assert.strictEqual(Q.짧은주소('1:1130가172838'), '1분견적 1130가172838');
   });
   await atest('견적받기: 1:번호는 quick-quote 로 받는다, 없으면 알아듣는 말', async () => {
