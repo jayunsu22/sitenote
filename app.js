@@ -6867,7 +6867,32 @@
     var sch = s.askSched && s.askSched.date >= Share.todayIso() ? s.askSched : null;
     b.classList.toggle('on', !!sch);
     b.textContent = sch ? '✅ ' + askDay(sch.date) + ' 낮 12시 자동 질문 예약됨' : '⏰ ' + askDay(askNextDay()) + ' 낮 12시 자동 질문';
+    var d = $('btnAskDate'); if (d) d.hidden = !!sch;   // 예약돼 있으면 [날짜 골라] 는 숨긴다 (위 버튼으로 취소)
   }
+  // 받는 사람·물을 것 (자동 질문 창 두 개가 같이 쓴다)
+  function askAutoBody(s) {
+    var c = Store.getClient(s.clientId), who = Share.askTarget(s, c);
+    var items = Share.askFormItems(s, state.settings).map(function (x) { return x.label; });
+    var whoLine = !who ? '<p class="hint" style="color:var(--danger)">❗ 물어볼 담당자가 없어요 — 거래처 담당자(이름·전화)를 먼저 적어 주세요</p>'
+      : '<p><b>받는 사람</b> · ' + esc(who.name) + ' · ' + (who.via === 'kakao' ? '💬 카톡 ' + esc(who.kakaoRoom || (who.client + ' 방')) : '📨 문자 ' + esc(who.phone)) + '</p>';
+    return whoLine + '<p class="hint">질문폼 링크가 나가요. 업체가 고르면 현장 칸에 저절로 들어와요.</p><p><b>물을 것 ' + items.length + '개</b></p><ol class="ask-auto-list">' +
+      items.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>';
+  }
+  /* 📅 날짜 골라 자동 질문 (2026-12-03 사장님: 내일 12시 말고 다른 날 12시에도 보내게) — 고른 날 낮 12시에 나간다 */
+  $('btnAskDate').onclick = function () {
+    var s = Store.getSite(currentSiteId); if (!s) return;
+    var first = askNextDay();
+    var def = Share.addDays(Share.todayIso(), 1) < first ? first : Share.addDays(Share.todayIso(), 1);
+    var last = s.date && s.date >= first ? s.date : '';
+    openModal('📅 날짜 골라 자동 질문', '<label class="ask-date"><b>보낼 날</b> <input type="date" id="askDateIn" min="' + first + '"' + (last ? ' max="' + last + '"' : '') + ' value="' + (last && def > last ? last : def) + '"> <span>낮 12시</span></label>' +
+      (last ? '<p class="hint">시작일 ' + esc(askDay(last)) + '까지 고를 수 있어요.</p>' : '') + askAutoBody(s), [
+      { label: '닫기', onClick: closeModal },
+      { label: '📅 이 날 12시에', cls: 'primary', onClick: function () {
+        var v = ($('askDateIn') || {}).value || '';
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || v < first) { toast('보낼 날을 ' + askDay(first) + ' 이후로 골라 주세요'); return; }
+        askAutoSend(s.id, 'noon', v);
+      } }]);
+  };
   $('btnAskAuto').onclick = function () {
     var s = Store.getSite(currentSiteId); if (!s) return;
     var sch = s.askSched && s.askSched.date >= Share.todayIso() ? s.askSched : null;
@@ -6878,18 +6903,12 @@
         .catch(function (e) { toast('❌ 취소하지 못했어요 — ' + String(e.message || e).slice(0, 60)); });
       return;
     }
-    var c = Store.getClient(s.clientId), who = Share.askTarget(s, c);
-    var items = Share.askFormItems(s, state.settings).map(function (x) { return x.label; });
-    var whoLine = !who ? '<p class="hint" style="color:var(--danger)">❗ 물어볼 담당자가 없어요 — 거래처 담당자(이름·전화)를 먼저 적어 주세요</p>'
-      : '<p><b>받는 사람</b> · ' + esc(who.name) + ' · ' + (who.via === 'kakao' ? '💬 카톡 ' + esc(who.kakaoRoom || (who.client + ' 방')) : '📨 문자 ' + esc(who.phone)) + '</p>';
-    openModal('⏰ 업체에 자동 질문', whoLine +
-      '<p class="hint">질문폼 링크가 나가요. 업체가 고르면 현장 칸에 저절로 들어와요.</p><p><b>물을 것 ' + items.length + '개</b></p><ol class="ask-auto-list">' +
-      items.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>', [
+    openModal('⏰ 업체에 자동 질문', askAutoBody(s), [
       { label: '닫기', onClick: closeModal },
       { label: '지금 바로', onClick: function () { askAutoSend(s.id, 'now'); } },
       { label: '⏰ 낮 12시에', cls: 'primary', onClick: function () { askAutoSend(s.id, 'noon'); } }]);
   };
-  function askAutoSend(siteId, when) {
+  function askAutoSend(siteId, when, date) {
     var s = Store.getSite(siteId), c = Store.getClient(s.clientId);
     if (!Share.askTarget(s, c)) { toast('물어볼 담당자가 없어요 — 거래처 담당자를 먼저 적어 주세요'); return; }
     closeModal();
@@ -6897,7 +6916,7 @@
     if (!Share.askLink(s)) { var it = Share.siteAskItems(s, state.settings); setAskOn(siteId, it.missing[0] || (it.checks[0] || {}).id, true); }
     toast(when === 'now' ? '📨 보내는 중…' : '⏰ 예약하는 중…');
     // 업무일정표는 백업을 읽어 보낸다 — 방금 켠 묻기·열쇠가 백업에 먼저 올라가야 한다
-    Store.flush().then(function () { return reportPost({ action: 'askQueue', siteId: siteId, when: when }); }).then(function (d) {
+    Store.flush().then(function () { return reportPost(date ? { action: 'askQueue', siteId: siteId, when: when, date: date } : { action: 'askQueue', siteId: siteId, when: when }); }).then(function (d) {
       if (when === 'now') { toast('📨 ' + (d.who || '담당자') + '님께 ' + (d.via || '') + ' 보냈어요'); workLog([{ src: 'me', kind: 'reply', title: '출입정보 질문 ' + (d.via || '') + ' 보냄', detail: d.who || '', siteId: siteId }]); }
       else { Store.updateSite(siteId, { askSched: { date: d.date, at: Date.now() } }); toast('⏰ ' + askDay(d.date) + ' 낮 12시에 자동으로 물어요'); }
       paintAskAuto();
