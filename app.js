@@ -2142,16 +2142,18 @@
     // 정산 견적서(/s/, 2026-11-12) 는 현장업무 품목으로 만든 견적이라 '시공품목 자동 선택' 이 필요 없고,
     // 수정은 방문견적이 아니라 그 현장의 정산견적 화면에서 한다
     var 정산 = QuoteLink.is정산(code);
+    // 1분견적 번호로 이은 것 (12/03): 공개 견적서 주소가 없어 열기·링크 복사·수정은 없다
+    var 일분 = QuoteLink.is1분 && QuoteLink.is1분(code);
     var btn = function (k, label) { return '<button type="button" data-k="' + k + '">' + label + '</button>'; };
     var 그리기 = function (내용) {
-      openModal('📄 ' + (정산 ? '정산 견적서' : '견적서') + ' · ' + QuoteLink.짧은주소(code),
+      openModal('📄 ' + (일분 ? '' : (정산 ? '정산 견적서' : '견적서') + ' · ') + QuoteLink.짧은주소(code),
         내용 + '<div class="sheet-list">' +
           (정산 ? '' : btn('items', '🛠 현장업무에 시공품목 자동 선택<small>' + (s.adminId ? '견적서에 있는 품목을 현장업무에서 켭니다' : '먼저 현장업무를 연결해야 합니다') + '</small>')) +
-          (정산
+          (일분 ? '' : 정산
             ? (s.adminId ? btn('edit', '✏️ 정산 견적서 수정하기<small>정산견적 화면에서 고칩니다 · 다시 발행하면 새 견적서</small>') : '')
             : btn('edit', '✏️ 견적서 수정하기<small>방문견적에서 이 견적을 불러와 고칩니다 · 다시 발행하면 새 견적서</small>')) +
-          btn('copy', '📋 견적서 링크 복사<small>카톡·문자로 다른 사람에게 보낼 때</small>') +
-          btn('open', '🔗 견적서 열기<small>발행된 견적서를 새 창으로</small>') +
+          (일분 ? '' : btn('copy', '📋 견적서 링크 복사<small>카톡·문자로 다른 사람에게 보낼 때</small>') +
+            btn('open', '🔗 견적서 열기<small>발행된 견적서를 새 창으로</small>')) +
           btn('change', '🔁 다른 견적서로 바꾸기') +
           btn('unlink', '✕ 견적서 연결 해제') +
         '</div>', [{ label: '닫기', cls: 'primary', onClick: closeModal }]);
@@ -2252,7 +2254,7 @@
       var ranked = (list || []).filter(function (p) { return p && p.견적코드; })
         .sort(function (a, b) { return (rank(a) - rank(b)) || String(b.발행일시 || '').localeCompare(String(a.발행일시 || '')); })
         .slice(0, 50);
-      var html = '<div class="qreq-linkrow"><input type="text" id="qlCode" placeholder="견적코드 또는 /q/·/s/ 주소" autocomplete="off">' +
+      var html = '<div class="qreq-linkrow"><input type="text" id="qlCode" placeholder="견적코드 · 주소 · 1분견적 번호" autocomplete="off">' +
         '<button type="button" class="btn-sm primary" id="qlGo">연결</button></div><p class="hint admin-err" id="qlMsg" hidden></p>';
       if (정산들.length) {
         html += '<div class="sheet-list">' + 정산들.map(function (p, k) {
@@ -2293,7 +2295,7 @@
       });
     }, function (e) {
       $('modalBody').innerHTML = '<p class="hint admin-err">⚠ 목록을 못 받았습니다 (' + esc(e.message) + ')</p>' +
-        '<div class="qreq-linkrow"><input type="text" id="qlCode" placeholder="견적코드 또는 /q/·/s/ 주소" autocomplete="off">' +
+        '<div class="qreq-linkrow"><input type="text" id="qlCode" placeholder="견적코드 · 주소 · 1분견적 번호" autocomplete="off">' +
         '<button type="button" class="btn-sm primary" id="qlGo">연결</button></div>';
       $('qlGo').onclick = function () {
         var c2 = QuoteLink.코드뽑기($('qlCode').value);

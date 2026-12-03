@@ -16,6 +16,9 @@
   // 정산 견적서 (2026-11-12): songil.netlify.app/s/<코드>. 현장에 이을 때 코드 앞에 's:' 를 붙여 방문견적과 가른다
   var SETTLE_QUOTE_URL = BASE + '/settle-quote';
   var SETTLE_VIEW_URL = 'https://songil.netlify.app/s/';
+  // 1분견적 (2026-12-03): 카드에 뜨는 번호 '1130가172838' 로도 잇는다. 현장에는 '1:' 를 붙여 둔다.
+  // 1분견적은 공개 견적서 주소가 없어 서버(견적요청 표)에 저장된 내역을 quick-quote 로 받는다
+  var QUICK_QUOTE_URL = BASE + '/quick-quote';
 
   function str(v) { return String(v == null ? '' : v).trim(); }
 
@@ -27,16 +30,20 @@
     if (!v) return '';
     var s = /\/s\/([A-Za-z0-9_-]+)/.exec(v) || /^s:([A-Za-z0-9_-]+)$/.exec(v);
     if (s) return 's:' + s[1];
+    var q1 = /^(?:1:)?(\d{4})\s*([가-힣])\s*(\d{6})$/.exec(v);
+    if (q1) return '1:' + q1[1] + q1[2] + q1[3];
     var m = /\/q\/([A-Za-z0-9_-]+)/.exec(v);
     if (m) return m[1];
     return /^[A-Za-z0-9_-]+$/.test(v) ? v : '';
   }
   function is정산(code) { return /^s:/.test(str(code)); }
+  function is1분(code) { return /^1:/.test(str(code)); }
+  // 1분견적은 열어 볼 공개 주소가 없다 → '' (화면에서 열기·링크 복사 버튼을 숨긴다)
   function 보기주소(code) {
     var c = str(code);
-    return is정산(c) ? SETTLE_VIEW_URL + c.slice(2) : VIEW_URL + c;
+    return is1분(c) ? '' : is정산(c) ? SETTLE_VIEW_URL + c.slice(2) : VIEW_URL + c;
   }
-  function 짧은주소(code) { var c = str(code); return is정산(c) ? '/s/' + c.slice(2) : '/q/' + c; }
+  function 짧은주소(code) { var c = str(code); return is1분(c) ? '1분견적 ' + c.slice(2) : is정산(c) ? '/s/' + c.slice(2) : '/q/' + c; }
 
   /* 정산 견적서(settle-quote 응답) → 방문견적과 같은 꼴 { 현장명, 총액, 발행일시, 라인들:[{구역,품목명,수량,단위,표시금액}] }.
      품목 견적: 품목마다 금액. 품수 견적: 인건비(품수) · 자재별 금액 + 품목 이름(금액 0).
@@ -268,6 +275,18 @@
   function 견적받기(code, deps) {
     var c = 코드뽑기(code);
     if (!c) return Promise.reject(new Error('견적코드가 없습니다'));
+    if (is1분(c)) {
+      return request(deps, QUICK_QUOTE_URL + '?id=' + encodeURIComponent(c.slice(2)), { method: 'GET', cache: 'no-store' })
+        .then(function (res) { return res.json(); }, function (e) {
+          throw /HTTP 404/.test(e && e.message) ? new Error('1분견적을 찾지 못했습니다') : e;
+        })
+        .then(function (j) {
+          if (Array.isArray(j)) j = j[0];
+          if (!j || j.error) throw new Error('1분견적을 찾지 못했습니다');
+          j.일분 = true;
+          return j;
+        });
+    }
     if (is정산(c)) {
       return request(deps, SETTLE_QUOTE_URL + '?id=' + encodeURIComponent(c.slice(2)), { method: 'GET', cache: 'no-store' })
         .then(function (res) { return res.json(); })
@@ -324,7 +343,7 @@
 
   var QuoteLink = {
     QUOTE_URL: QUOTE_URL, SAVE_URL: SAVE_URL, DETAIL_URL: DETAIL_URL,
-    코드뽑기: 코드뽑기, 보기주소: 보기주소, 짝기억찾기: 짝기억찾기, 짝기억저장: 짝기억저장, 짝기억목록: 짝기억, 짧은주소: 짧은주소, is정산: is정산, 정산견적변환: 정산견적변환,
+    코드뽑기: 코드뽑기, 보기주소: 보기주소, 짝기억찾기: 짝기억찾기, 짝기억저장: 짝기억저장, 짝기억목록: 짝기억, 짧은주소: 짧은주소, is정산: is정산, is1분: is1분, 정산견적변환: 정산견적변환,
     구역별: 구역별, 요약: 요약,
     후보: 후보, 견적품목들: 견적품목들, 방수추정: 방수추정, 짝짓기: 짝짓기,
     견적받기: 견적받기, 현장상세받기: 현장상세받기, 품목맞추기: 품목맞추기, 품목값: 품목값

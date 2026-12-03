@@ -160,6 +160,29 @@ test('견적품목들 / 방수추정', () => {
     assert.deepStrictEqual(r, { 켠것: [], 이미: [], 짝없음: [], 실패: [], 정산: true });
   });
 
+  /* 1분견적 번호 (2026-12-03 사장님): 카드의 '1130가172838' 로도 잇는다 → '1:1130가172838' */
+  console.log('1분견적 번호');
+  test('코드뽑기: 1분견적 번호 → 1:번호, 보기주소 없음', () => {
+    assert.strictEqual(Q.코드뽑기('1130가172838'), '1:1130가172838');
+    assert.strictEqual(Q.코드뽑기(' 1130 가 172838 '), '1:1130가172838');
+    assert.strictEqual(Q.코드뽑기('1:1130가172838'), '1:1130가172838');
+    assert.strictEqual(Q.코드뽑기('1130가17283'), '');
+    assert.strictEqual(Q.is1분('1:1130가172838'), true);
+    assert.strictEqual(Q.is정산('1:1130가172838'), false);
+    assert.strictEqual(Q.보기주소('1:1130가172838'), '');
+    assert.strictEqual(Q.짧은주소('1:1130가172838'), '1분견적 1130가172838');
+  });
+  await atest('견적받기: 1:번호는 quick-quote 로 받는다, 없으면 알아듣는 말', async () => {
+    let 부름 = '';
+    const deps = { fetchFn: (url) => { 부름 = String(url); return Promise.resolve({ ok: true, json: () => Promise.resolve({ 견적코드: '1130가172838', 현장명: '1분견적 1130가172838', 총액: 331500, 라인들: [{ 구역: '1분견적', 품목명: '샤시(2중창)', 수량: '3m 1세트', 표시금액: 331500, 인건비표시금액: 285600 }] }) }); } };
+    const q = await Q.견적받기('1130가172838', deps);
+    assert.ok(/quick-quote\?id=1130%EA%B0%80172838$/.test(부름), 부름);
+    assert.strictEqual(q.총액, 331500);
+    assert.strictEqual(q.일분, true);
+    const bad = { fetchFn: () => Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) }) };
+    await assert.rejects(() => Q.견적받기('1:0000가000000', bad), /1분견적을 찾지 못했습니다/);
+  });
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();
