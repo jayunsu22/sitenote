@@ -6876,12 +6876,14 @@
     if (st) {
       st.hidden = !(show || stopped);
       st.classList.toggle('on', stopped);
-      st.innerHTML = stopped ? '🚫 이 현장은 업체에 질문 안 함 · 누르면 다시 물어요' : '🚫 질문<br>안 함';
+      st.innerHTML = stopped ? '<b>🚫 업체에 질문 안 하는 현장</b><small>누르면 다시 물어요</small>' : '<i>🚫</i><small>질문 안 함</small>';
     }
     if (!show) return;
     var sch = s.askSched && s.askSched.date >= Share.todayIso() ? s.askSched : null;
     b.classList.toggle('on', !!sch);
-    b.textContent = sch ? '✅ ' + askDay(sch.date) + ' 낮 12시 자동 질문 예약됨' : '⏰ ' + askDay(askNextDay()) + ' 낮 12시 자동 질문';
+    // 두 줄: 큰 글씨 = 무엇, 작은 글씨 = 언제 (12/5 사장님: 글자가 어색하게 줄바꿈된다)
+    b.innerHTML = sch ? '<b>✅ 자동 질문 예약됨</b><small>' + askDay(sch.date) + ' 낮 12시 · 누르면 취소</small>'
+      : '<b>⏰ 낮 12시 자동 질문</b><small>' + askDay(askNextDay()) + ' 보내기</small>';
     if (d) d.hidden = !!sch;   // 예약돼 있으면 [날짜 골라] 는 숨긴다 (위 버튼으로 취소)
   }
   /* 🚫 질문 안 함 (2026-12-05 사장님: 질문을 자동으로 안 보내게). site.askStop 을 켜면 결재함 9시 질문 카드·아침 카톡 알림·
