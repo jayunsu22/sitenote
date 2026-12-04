@@ -222,6 +222,9 @@
 .ask-auto-row:not(:has(.btn-ask-auto:not([hidden]))) { display: none; }
 .ask-auto-row .btn-ask-auto { flex: 1 1 0; min-width: 0; padding: 4px 8px; line-height: 1.3; }
 .ask-auto-row .btn-ask-auto.date { flex: 0 0 auto; padding: 0 14px; }
+/* 🚫 질문 안 함 (2026-12-05) — 맨 오른쪽 회색. 켜면 이 버튼 하나만 줄 전체로 */
+.ask-auto-row .btn-ask-auto.stop { flex: 0 0 auto; padding: 0 12px; border-color: #94a3b8; background: #f8fafc; color: #475569; font-size: 14px; }
+.ask-auto-row .btn-ask-auto.stop.on { flex: 1 1 0; border-color: #64748b; background: #f1f5f9; color: #334155; font-size: 15px; }
 .ask-date { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; font-size: 15px; }
 .ask-date input { min-height: 44px; padding: 0 10px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 16px; }
 .ask-auto-list { margin: 4px 0 0; padding-left: 30px; font-size: 14.5px; line-height: 1.6; }

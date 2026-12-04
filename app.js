@@ -6866,14 +6866,40 @@
     var b = $('btnAskAuto'); if (!b) return;
     var s = Store.getSite(currentSiteId), c = s && Store.getClient(s.clientId);
     var it = s ? Share.siteAskItems(s, state.settings) : { missing: [], checks: [] };
-    var show = !!(s && c && !Share.isPrivateClient(c) && ownerKeyOn() && (!s.date || s.date >= Share.todayIso()) && (it.missing.length || it.checks.length));
+    var base = !!(s && c && !Share.isPrivateClient(c) && ownerKeyOn() && (!s.date || s.date >= Share.todayIso()));
+    var stopped = base && !!String(s.askStop || '').trim();
+    var show = base && !stopped && !!(it.missing.length || it.checks.length);
+    var d = $('btnAskDate'), st = $('btnAskStop');
     b.hidden = !show;
+    if (d) d.hidden = !show;
+    // 🚫 질문 안 함 (12/5): 켜져 있으면 이 버튼 하나만 (누르면 다시 묻기)
+    if (st) {
+      st.hidden = !(show || stopped);
+      st.classList.toggle('on', stopped);
+      st.innerHTML = stopped ? '🚫 이 현장은 업체에 질문 안 함 · 누르면 다시 물어요' : '🚫 질문<br>안 함';
+    }
     if (!show) return;
     var sch = s.askSched && s.askSched.date >= Share.todayIso() ? s.askSched : null;
     b.classList.toggle('on', !!sch);
     b.textContent = sch ? '✅ ' + askDay(sch.date) + ' 낮 12시 자동 질문 예약됨' : '⏰ ' + askDay(askNextDay()) + ' 낮 12시 자동 질문';
-    var d = $('btnAskDate'); if (d) d.hidden = !!sch;   // 예약돼 있으면 [날짜 골라] 는 숨긴다 (위 버튼으로 취소)
+    if (d) d.hidden = !!sch;   // 예약돼 있으면 [날짜 골라] 는 숨긴다 (위 버튼으로 취소)
   }
+  /* 🚫 질문 안 함 (2026-12-05 사장님: 질문을 자동으로 안 보내게). site.askStop 을 켜면 결재함 9시 질문 카드·아침 카톡 알림·
+     낮 12시 자동 질문·노트북 빈칸 알림과 다시 묻기가 모두 이 현장을 건너뛴다 (Share.siteAskItems·n8n site-gaps 가 askStop 을 본다). 예약도 취소 */
+  $('btnAskStop').onclick = function () {
+    var s = Store.getSite(currentSiteId); if (!s) return;
+    if (String(s.askStop || '').trim()) {
+      Store.updateSite(s.id, { askStop: '' }); paintAskAuto();
+      toast('다시 물어요 — 빈칸이 있으면 결재함·자동 질문에 다시 나와요');
+      return;
+    }
+    var sch = s.askSched && s.askSched.date >= Share.todayIso() ? s.askSched : null;
+    if (!confirm('이 현장은 업체에 자동으로 묻지 않을까요?\n(결재함 질문·낮 12시 자동 질문·노트북 다시 묻기 모두 멈춤' + (sch ? ', ' + askDay(sch.date) + ' 예약도 취소' : '') + ')')) return;
+    var done = function () { Store.updateSite(s.id, { askStop: Share.todayIso(), askSched: null }); paintAskAuto(); toast('🚫 이 현장은 업체에 질문 안 해요'); };
+    if (!sch) { done(); return; }
+    reportPost({ action: 'askQueue', siteId: s.id, when: 'cancel' }).then(done)
+      .catch(function (e) { toast('❌ 예약을 취소하지 못했어요 — ' + String(e.message || e).slice(0, 60)); });
+  };
   // 받는 사람·물을 것 (자동 질문 창 두 개가 같이 쓴다)
   function askAutoBody(s) {
     var c = Store.getClient(s.clientId), who = Share.askTarget(s, c);
