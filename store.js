@@ -518,6 +518,14 @@
     // days 를 같이 넘기면(달력에서 고른 날짜들) 그대로 쓴다
     if (patch && !patch.days && Object.prototype.hasOwnProperty.call(patch, 'date') && String(patch.date || '') !== String(s.date || '')) {
       patch = Object.assign({}, patch, { days: Share.shiftDays(s.days, patch.date || '') });
+      var shifted = true;
+    }
+    // 일차 날짜가 바뀌면 반나절(오전·오후)도 따라간다 (12/8) — 시작날짜를 밀면 일차 순서대로, 달력에서 고르면 남은 날만
+    if (patch && patch.days && !patch.half && s.half && Object.keys(s.half).length) {
+      var moved = {};
+      if (shifted) moved = Share.shiftHalf(s, patch.days);
+      else patch.days.forEach(function (d) { if (s.half[d.date]) moved[d.date] = s.half[d.date]; });
+      patch = Object.assign({}, patch, { half: moved });
     }
     Object.assign(s, patch, { updatedAt: Date.now() });
     commit({ op: 'upsert', type: 'site', id: s.id, data: s });

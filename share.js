@@ -796,7 +796,7 @@
         if (r.next > end) { later.push(r); laterCount += r.dates.length; return; }
         runs.push(r);
       });
-    var byNext = function (a, b) { return a.next < b.next ? -1 : (a.next > b.next ? 1 : 0); };
+    var byNext = function (a, b) { return a.next < b.next ? -1 : (a.next > b.next ? 1 : (halfRank(a.site, a.next) - halfRank(b.site, b.next))); };
     runs.sort(byNext); later.sort(byNext);
     past.sort(function (a, b) { return a.end < b.end ? 1 : (a.end > b.end ? -1 : 0); });
     return { runs: runs, later: later, laterCount: laterCount, past: past, pastCount: pastCount };
@@ -804,7 +804,7 @@
 
   // 같은 날 서로 다른 현장에 같은 이름(공백 무시)이 있으면 {date: {이름: 현장수}} — 2 이상만
   function findOverlaps(sites) {
-    var seen = {}; // date -> name -> {siteId: true}
+    var seen = {}; // date -> name -> {siteId: 반나절}
     (sites || []).forEach(function (s) {
       daysOf(s).forEach(function (d) {
         var date = str(d.date);
@@ -812,14 +812,16 @@
         staffOf(d).forEach(function (n) {
           var k = normName(n);
           var m = (seen[date] = seen[date] || {});
-          (m[k] = m[k] || {})[s.id] = true;
+          (m[k] = m[k] || {})[s.id] = halfOf(s, date) || '종일';
         });
       });
     });
     var out = {};
     Object.keys(seen).forEach(function (date) {
       Object.keys(seen[date]).forEach(function (k) {
-        var n = Object.keys(seen[date][k]).length;
+        var hs = Object.keys(seen[date][k]).map(function (id) { return seen[date][k][id]; });
+        var n = hs.length;
+        if (n === 2 && hs.indexOf('오전') !== -1 && hs.indexOf('오후') !== -1) return;   // 오전·오후 나눠서 두 곳 — 겹침 아님 (12/8)
         if (n >= 2) (out[date] = out[date] || {})[k] = n;
       });
     });
@@ -2001,6 +2003,41 @@
     if (addr) text = cut === -1 ? text + '\n📍 주소: ' + addr : text.slice(0, cut) + '\n📍 주소: ' + addr + text.slice(cut);
     return text;
   }
+  /* ☀️🌇 반나절 (12/8 사장님: 오전에 현관문 한 곳, 오후에 다른 곳) — 날짜마다 종일/오전/오후.
+     site.half = { 'YYYY-MM-DD': '오전' | '오후' } (없으면 종일). 픽업과 같이 일차 줄 밖에 둔다.
+     오전 하나 + 오후 하나인 날은 겹침이 아니다 (달력 빨강·같은 사람 두 현장 경고 둘 다) */
+  var HALVES = ['오전', '오후'];
+  var HALF_START = { 오전: '오전 8시 시작합니다', 오후: '오후 1시 시작합니다' };
+  function halfOf(site, iso) { var v = ((site && site.half) || {})[str(iso)]; return HALVES.indexOf(v) !== -1 ? v : ''; }
+  function halfRank(site, iso) { var h = halfOf(site, iso); return h === '오전' ? 0 : h === '오후' ? 2 : 1; }
+  function halfPatch(site, iso, v) {
+    var all = Object.assign({}, (site && site.half) || {});
+    if (HALVES.indexOf(v) !== -1) all[str(iso)] = v; else delete all[str(iso)];
+    var patch = { half: all };
+    // 시작시간이 기본값이면 반나절에 맞춰 바꿔 준다 (직접 적은 시간은 그대로)
+    var st = str(site && site.startTime), auto = !st || st === DEFAULT_START_TIME || st === HALF_START.오전 || st === HALF_START.오후;
+    if (auto) patch.startTime = v === '오후' ? HALF_START.오후 : DEFAULT_START_TIME;
+    return patch;
+  }
+  // 날짜를 옮기면(시작날짜 바꿈) 일차 순서대로 반나절도 따라간다
+  function shiftHalf(site, newDays) {
+    var old = daysOf(site), h = (site && site.half) || {}, out = {};
+    (newDays || []).forEach(function (d, i) { var o = old[i] && str(old[i].date); if (o && HALVES.indexOf(h[o]) !== -1 && isIsoDate(str(d.date))) out[str(d.date)] = h[o]; });
+    return out;
+  }
+  // 그날 일 나눔 { iso: { am, pm, full } } — AS·추가작업은 종일로 센다
+  function dateHalves(sites) {
+    var out = {};
+    var add = function (iso, k) { var o = out[iso] = out[iso] || { am: 0, pm: 0, full: 0 }; o[k]++; };
+    (sites || []).forEach(function (s) {
+      daysOf(s).forEach(function (d) { var iso = str(d.date); if (!isIsoDate(iso)) return; var h = halfOf(s, iso); add(iso, h === '오전' ? 'am' : h === '오후' ? 'pm' : 'full'); });
+      servicesOf(s).forEach(function (v) { if (isIsoDate(str(v.date))) add(v.date, 'full'); });
+    });
+    return out;
+  }
+  // 오전 하나·오후 하나로 딱 나뉜 날 (= 겹침 아님)
+  function splitDay(h) { return !!h && !h.full && h.am <= 1 && h.pm <= 1 && h.am + h.pm >= 2; }
+
   /* 🚗 픽업 (사장님 11/8): 사장님 차로 같이 가는 사람 — 날짜마다 따로. 안내 문자 대신 사장님께 '전화하세요' 알림.
      site.pickup = { 'YYYY-MM-DD': [이름…] } (일차 줄은 저장할 때 date·staff 만 남겨서 현장에 둔다) */
   function pickupOf(site, iso) {
@@ -2030,11 +2067,14 @@
           out.push({ siteId: s.id, date: tomorrow, name: name, phone: phoneDigits((people[name] || {}).phone || ''), title: titleLine(s), missing: [], pickup: true, text: '' });
           return;
         }
-        out.push({ siteId: s.id, date: tomorrow, name: name, phone: phoneDigits((people[name] || {}).phone || ''), title: titleLine(s), missing: missing,
-          text: '안녕하세요 섬세한손길입니다 🙂\n내일 작업 안내드립니다.\n\n' + workerInfoText(s) });
+        var hf = halfOf(s, tomorrow);
+        out.push({ siteId: s.id, date: tomorrow, name: name, phone: phoneDigits((people[name] || {}).phone || ''), title: titleLine(s), missing: missing, half: hf,
+          text: '안녕하세요 섬세한손길입니다 🙂\n내일 ' + (hf === '오전' ? '☀️ 오전 ' : hf === '오후' ? '🌇 오후 ' : '') + '작업 안내드립니다.' + '\n\n' + workerInfoText(s) });
       });
     });
-    return out;
+    // 같은 사람이 오전·오후 두 곳이면 오전 안내가 먼저 가게
+    var rk = function (h) { return h === '오전' ? 0 : h === '오후' ? 2 : 1; };
+    return out.map(function (w, i) { return { w: w, i: i }; }).sort(function (a, b) { return rk(a.w.half) - rk(b.w.half) || a.i - b.i; }).map(function (x) { return x.w; });
   }
   // 👤 개인고객 시공 후 안부·후기 문자 (사장님 11/5). 링크는 설정 › 후기 링크, 없으면 빼고 보낸다
   function reviewSms(site, settings) {
@@ -2987,6 +3027,7 @@
     isEmpty: isEmpty,
     titleLine: titleLine,
     navAddress: navAddress,
+    HALVES: HALVES, HALF_START: HALF_START, halfOf: halfOf, halfRank: halfRank, halfPatch: halfPatch, shiftHalf: shiftHalf, dateHalves: dateHalves, splitDay: splitDay,
     filmOrderText: filmOrderText,
     filmOrderAsk: filmOrderAsk,
     filmOrderSms: filmOrderSms,

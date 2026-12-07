@@ -1063,6 +1063,7 @@
     // 폰에 기억해 둔 보기 방식을 그린다 (다른 기기에서 바꾼 게 restore 로 들어와도 맞춘다)
     calShow = CAL_SHOWS.indexOf(state.settings.calShow) !== -1 ? state.settings.calShow : 'count';
     taskDays = TaskUI.openTaskDays();
+    halfDays = Share.dateHalves(state.sites);
     tripDays = TaskUI.tripDays();
     filmDays = calShow === 'film' ? Share.dateFilms(state.sites) : {};
     holdDays = {};
@@ -1080,6 +1081,7 @@
   var filmDays = {};   // 필름 보기: 시공 첫날 칸의 필름 번호 { iso: [{ code, dup }] } (2026-10-22)
   var holdDays = {};   // 대기 인원이 남은 날 { iso: [이름] } — 인원 보기에 주황 '대기' (2026-10-14)
   var taskDays = {};   // 안 끝난 할 일이 있는 날 { iso: 건수 } — 달력 칸에 주황 점 (2026-10-14)
+  var halfDays = {};   // ☀️🌇 그날 반나절 나눔 { iso: { am, pm, full } } — 오전 하나·오후 하나면 빨간 2 대신 전|후 (12/8)
   var tripDays = {};   // 🚗 사장님이 갈 곳 수 { iso: n } — 달력 칸 아래 주황 표시 (12/8)
   function calCell(iso, opts) {
     var o = opts || {};
@@ -1179,6 +1181,10 @@
     }
     // 하루에 두 건 이상이면 빨강 — 특별히 챙겨야 하는 날이라 눈에 띄어야 한다.
     // 지난 날은 끝난 일이라 그대로 회색 (아래 .past 가 .many 를 덮는다)
+    else if (n === 2 && Share.splitDay(halfDays[iso])) {
+      mark.className = 'schcal-half' + (past ? ' past' : '');
+      mark.innerHTML = '<b>전</b><b>후</b>';
+    }
     else if (n) { mark.className = 'schcal-n' + (n >= 2 ? ' many' : '') + (past ? ' past' : ''); mark.textContent = n; }
     else if (past) mark.className = 'schcal-blank';
     else mark.className = 'schcal-free';
@@ -1685,7 +1691,10 @@
       : Share.shortDate(lead) + ' ' + weekdayOf(lead);
     var span = document.createElement('span'); span.className = 'sch-span';
     span.textContent = !multi ? '하루' : (run.이어짐 ? run.dates.length + '일 연속' : '총 ' + run.dates.length + '일');
-    head.appendChild(when); head.appendChild(span);
+    head.appendChild(when);
+    var hf = Share.halfOf(s, lead);
+    if (hf) { var ht = document.createElement('span'); ht.className = 'sch-half' + (hf === '오후' ? ' pm' : ''); ht.textContent = hf === '오전' ? '☀️ 오전' : '🌇 오후'; head.appendChild(ht); }
+    head.appendChild(span);
     // 준비 완료는 머리줄 색으로 알리던 것을 배지로 옮겼다 (색은 현장 구분에 썼다)
     if (Share.isReady(s)) {
       var done = document.createElement('span'); done.className = 'sch-done';
@@ -2921,6 +2930,39 @@
   var staffDelDay = -1;
   // 현장 상세: 일차별 인원 구역. 날짜 자체는 시공날짜 칸(달력)에서 고른다 — 여기서는 인원만
   // 맨 위에 총 필요 인원을 정해두면 날마다 배치/필요(3/3)가 옆에 뜨고, 모자란 날은 빨갛게 나온다
+  /* ☀️🌇 반나절 (12/8 사장님) — 그날 종일 / 오전 / 오후. 같은 날 다른 현장과 나눠 쓰면 겹침이 아니다 */
+  function halfSeg(s, iso, rerender) {
+    var wrap = document.createElement('div'); wrap.className = 'half-wrap';
+    var seg = document.createElement('div'); seg.className = 'half-seg';
+    var cur = Share.halfOf(s, iso);
+    [['', '종일'], ['오전', '☀️ 오전'], ['오후', '🌇 오후']].forEach(function (k) {
+      var b = document.createElement('button'); b.type = 'button';
+      b.className = (cur === k[0] ? 'on' : '') + (k[0] === '오후' ? ' pm' : '');
+      b.textContent = k[1];
+      b.onclick = function () {
+        if (cur === k[0]) return;
+        var site = Store.getSite(s.id);
+        Store.updateSite(s.id, Share.halfPatch(site, iso, k[0]));
+        toast(Share.dayLabel(iso) + ' ' + (k[0] || '종일') + (k[0] ? ' — 시작시간: ' + Store.getSite(s.id).startTime : ''));
+        rerender();
+      };
+      seg.appendChild(b);
+    });
+    wrap.appendChild(seg);
+    // 같은 날 다른 현장 — 나눠 썼는지 알려 준다
+    var others = state.sites.filter(function (o) { return o.id !== s.id && !o.hide && Share.daysOf(o).some(function (d) { return d.date === iso; }); });
+    if (others.length) {
+      var oh = others.map(function (o) { return Share.halfOf(o, iso); });
+      var tip = document.createElement('div'); tip.className = 'half-tip';
+      var ok = others.length === 1 && cur && oh[0] && oh[0] !== cur;
+      tip.className += ok ? ' ok' : ' warn';
+      tip.textContent = ok ? '같은 날 ' + Share.titleLine(others[0]) + ' 이(가) ' + oh[0] + ' — 겹침 아님 ✓'
+        : '같은 날 다른 현장 ' + others.length + '곳 (' + others.map(function (o, i) { return Share.titleLine(o) + ' ' + (oh[i] || '종일'); }).join(', ') + ') — 오전·오후로 나누면 겹침이 아니에요';
+      wrap.appendChild(tip);
+    }
+    if (cur) wrap.appendChild(el2('div', 'half-st', '🕗 시작시간: ' + (Share.isIsoDate(iso) ? (s.startTime || '') : '') + ' (기본·출입 탭에서 고칠 수 있어요)'));
+    return wrap;
+  }
   function renderDaysSection(box, siteId) {
     var s = Store.getSite(siteId); if (!s) return;
     box.innerHTML = '';
@@ -2950,7 +2992,9 @@
         onAdd: function () { staffDelDay = -1; openStaffPicker(siteId, i, rerender); },
         onDelToggle: function () { staffDelDay = (staffDelDay === i ? -1 : i); rerender(); }
       });
-      row.appendChild(head); row.appendChild(chips);
+      row.appendChild(head);
+      if (iso) row.appendChild(halfSeg(s, iso, rerender));
+      row.appendChild(chips);
       var pickNow = picked.filter(function (n) { return d.staff.indexOf(n) !== -1; });
       if (pickNow.length) row.appendChild(el2('div', 'pk-note', pickNow.join('·') + '님은 픽업 — 안내 문자 대신 사장님께 "전화하세요" 알림'));
       if (Share.isIsoDate(d.date)) row.appendChild(recruitBlock(s, d.date, rerender));

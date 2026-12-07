@@ -2084,3 +2084,20 @@ body.ps-open { overflow: hidden; }
 .load-grp { margin-top: 14px; font-size: 13px; font-weight: 900; color: #c2410c; }
 .load-grp.always { color: #475569; }
 .trip-always-edit { margin-top: 10px; border: 0; background: none; color: #2563eb; font-weight: 800; font-size: 13px; padding: 6px 0; }
+
+/* ===== ☀️🌇 반나절 (12/8) ===== */
+.half-wrap { margin: 8px 0 6px; }
+.half-seg { display: flex; background: #eef1f6; border-radius: 10px; padding: 3px; }
+.half-seg button { flex: 1; border: 0; background: none; border-radius: 8px; padding: 8px 2px; font-size: 14px; font-weight: 800; color: #6b7280; }
+.half-seg button.on { background: #fff; color: #1d4ed8; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.half-seg button.on.pm { color: #c2410c; }
+.half-tip { font-size: 12px; line-height: 1.45; margin-top: 6px; }
+.half-tip.ok { color: #15803d; font-weight: 700; }
+.half-tip.warn { color: #b45309; }
+.half-st { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.schcal-half { display: inline-flex; border-radius: 7px; overflow: hidden; font-size: 10px; font-weight: 900; line-height: 1; }
+.schcal-half b { padding: 4px 3px; color: #fff; background: #1d4ed8; white-space: nowrap; }
+.schcal-half b + b { background: #ea580c; }
+.schcal-half.past { opacity: .45; }
+.sch-half { flex: none; font-size: 11.5px; font-weight: 900; border-radius: 7px; padding: 2px 7px; background: #dbeafe; color: #1d4ed8; }
+.sch-half.pm { background: #ffedd5; color: #c2410c; }
