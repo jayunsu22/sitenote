@@ -59,11 +59,22 @@
     return Store.tasks().concat(Share.autoTasks(Store.state.sites, today(), rules, Store.state.settings.holds, Store.state.settings));
   }
   // 일정 화면에서 쓸 묶음 한 번에 계산 (자동 할 일 포함)
-  function scheduleGroups() { return Share.taskGroups(allTasks(), today()); }
+  function scheduleGroups() {
+    var g = Share.taskGroups(allTasks(), today());
+    g.overdue = g.overdue.filter(function (t) { return !t.trip; });   // 지난 동선은 밀린 일이 아니다
+    g.undated = g.undated.filter(function (t) { return !t.trip; });
+    return g;
+  }
+  // 🚗 달력 표시: 날마다 갈 곳 수 { iso: n } (12/8)
+  function tripDays() {
+    var out = {};
+    Store.tasks().forEach(function (t) { if (t.trip && Share.isIsoDate(t.date)) out[t.date] = (out[t.date] || 0) + 1; });
+    return out;
+  }
   // 달력 점: 안 끝난 할 일이 있는 날 { iso: 건수 }
   function openTaskDays() {
     var out = {};
-    allTasks().forEach(function (t) { if (!t.done && Share.isIsoDate(t.date)) out[t.date] = (out[t.date] || 0) + 1; });
+    allTasks().forEach(function (t) { if (!t.done && !t.trip && Share.isIsoDate(t.date)) out[t.date] = (out[t.date] || 0) + 1; });
     return out;
   }
 
@@ -146,12 +157,18 @@
   }
   // 날짜 하나의 할 일 묶음 — 머리줄 + 열린 할 일 + '완료 N건' 접기
   var openDone = {};   // 펼친 완료 묶음 { iso: true }
-  function renderTaskDay(iso, grp) {
+  var dayTab = {};     // 날짜별 고른 탭 { iso: 'task' | 'trip' } (12/8)
+  function renderTaskDay(iso, grp0) {
+    // 🚗 동선은 따로 — 할 일 목록에는 안 섞는다 (12/8)
+    var trips = grp0.open.concat(grp0.done).filter(function (t) { return t.trip; }).sort(function (a, b) { return String(a.time || '99').localeCompare(String(b.time || '99')); });
+    var grp = { open: grp0.open.filter(function (t) { return !t.trip; }), done: grp0.done.filter(function (t) { return !t.trip; }) };
+    var tab = trips.length ? (dayTab[iso] || (grp.open.length && iso !== today() ? 'task' : 'trip')) : 'task';
+    var tripOpen = trips.filter(function (t) { return !t.done; }).length;
     // 노란 포스트잇 (2026-10-24 시안 A) — 현장 카드들 사이에서 지나치지 않게. 다 끝낸 날은 차분하게(all-done)
-    var box = el('div', 'task-day' + (grp.open.length ? '' : ' all-done'));
+    var box = el('div', 'task-day' + (grp.open.length || tripOpen ? '' : ' all-done'));
     box.setAttribute('data-run-has', iso);
     var head = el('div', 'task-day-head');
-    head.appendChild(el('b', '', '📌 ' + Share.dayLabel(iso) + (iso === today() ? ' 오늘' : '') + ' 할 일'));
+    head.appendChild(el('b', '', '📌 ' + Share.dayLabel(iso) + (iso === today() ? ' 오늘' : '') + (tab === 'trip' ? ' 동선' : ' 할 일')));
     if (grp.open.length) head.appendChild(el('span', 'task-day-n', String(grp.open.length)));
     head.appendChild(el('span', 'task-day-sub', grp.open.length ? (grp.done.length ? '완료 ' + grp.done.length : '') : '다 끝냄 ✓'));
     // 🔢 순서 빠르게 정하기 (2026-10-24) — 직접 넣은 할 일이 둘 이상일 때
@@ -162,10 +179,30 @@
       ord.title = '순서 정하기';
       head.appendChild(ord);
     }
-    var add = btn('task-day-add', '＋', function () { openTaskSheet({ date: iso }); });
-    add.setAttribute('aria-label', Share.dayLabel(iso) + ' 할 일 넣기');
+    var add = btn('task-day-add', '＋', function () { if (tab === 'trip') openTripSheet({ date: iso }); else openTaskSheet({ date: iso }); });
+    add.setAttribute('aria-label', Share.dayLabel(iso) + (tab === 'trip' ? ' 갈 곳 넣기' : ' 할 일 넣기'));
     head.appendChild(add);
     box.appendChild(head);
+    if (iso === today()) { var lb = loadBanner(); if (lb) box.appendChild(lb); }
+    if (trips.length) {
+      var tabs = el('div', 'trip-tabs');
+      [['task', '할 일 ' + grp.open.length], ['trip', '🚗 동선 ' + tripOpen]].forEach(function (k) {
+        tabs.appendChild(btn(tab === k[0] ? 'on' : '', k[1], function () { dayTab[iso] = k[0]; refresh(); }));
+      });
+      box.appendChild(tabs);
+    } else {
+      var addTrip = btn('trip-add-mini', '🚗 갈 곳 넣기', function () { openTripSheet({ date: iso }); });
+      box.appendChild(addTrip);
+    }
+    if (tab === 'trip') {
+      trips.forEach(function (t, i) { if (i) box.appendChild(el('div', 'trip-line')); box.appendChild(renderTripRow(t)); });
+      var foot = el('div', 'trip-foot');
+      foot.appendChild(btn('trip-foot-add', '＋ 갈 곳', function () { openTripSheet({ date: iso }); }));
+      var c = loadCount(iso);
+      if (c.all) foot.appendChild(btn('trip-foot-load' + (c.ok === c.all ? ' done' : ''), '🚚 실을 것 ' + c.ok + '/' + c.all, function () { openLoadSheet(iso); }));
+      box.appendChild(foot);
+      return box;
+    }
     grp.open.forEach(function (t) { box.appendChild(renderTaskRow(t)); });
     if (grp.done.length) {
       var more = btn('task-done-toggle', (openDone[iso] ? '▾' : '▸') + ' 완료 ' + grp.done.length + '건', function () {
@@ -235,6 +272,272 @@
   }
 
   // ---------- 바텀시트 ----------
+
+  /* ===================== 🚗 내 동선 (12/8 사장님) =====================
+     현장 방문·견적·대리점 — 할 일에 trip 을 붙여 저장한다 (백업·다른 폰과 같이 간다).
+     챙길 것은 종류마다 자동으로 채우고(현장이면 그 현장 필름·AS 공구), 직접 적은 건 다음부터 그 종류 기본으로 기억 */
+  var TRIP_IC = { 현장: '🏠', 견적: '📏', 대리점: '🎞', 기타: '📍' };
+  function tripSettings() { return Share.normalizeTripSettings(Store.state.settings.trip, today()); }
+  function tripsOn(iso) {
+    return Store.tasks().filter(function (t) { return t.trip && t.date === iso; })
+      .sort(function (a, b) { return String(a.time || '99').localeCompare(String(b.time || '99')); });
+  }
+  function tripSite(t) { var r = t.link && resolve(t.link); return r && r.site ? r.site : null; }
+  function tripAddr(t) { var s = tripSite(t); return (s && Share.navAddress(s)) || t.trip.place || t.title; }
+  function goNav(addr) {
+    if (!addr) { d.toast('어디로 갈지 먼저 적어 주세요'); return; }
+    try { if (navigator.clipboard) navigator.clipboard.writeText(addr); } catch (e) { /* 복사 못 해도 길안내는 */ }
+    d.toast('🧭 ' + addr + ' — 내비 앱을 고르세요');
+    location.href = 'geo:0,0?q=' + encodeURIComponent(addr);
+  }
+  // 현장 자동 챙길 것 — 그 현장 필름 번호 + 그날 AS 부자재·공구
+  function siteItems(site, iso) {
+    if (!site) return [];
+    var out = [];
+    (site.films || []).forEach(function (f) { var c = String((f && f.code) || '').trim(); if (c) out.push('필름 ' + c + (f.qty ? ' ' + String(f.qty).trim() : '')); });
+    (site.services || []).forEach(function (v) { if (v && !v.done && (!iso || v.date === iso)) (v.tools || []).forEach(function (x) { out.push(x); }); });
+    return out;
+  }
+  function renderTripRow(t) {
+    var tr = t.trip;
+    var row = el('div', 'trip-row' + (t.done ? ' done' : ''));
+    row.appendChild(el('div', 'trip-tm', t.time || '시간?'));
+    var main = el('div', 'trip-main');
+    var top = el('div', 'trip-top');
+    top.appendChild(el('span', 'trip-k k-' + tr.kind, tr.kind));
+    top.appendChild(el('span', 'trip-t', (t.done ? '✓ ' : '') + (tr.place || t.title)));
+    main.appendChild(top);
+    var site = tripSite(t);
+    var sub = site ? Share.titleLine(site) : '';
+    if (sub && sub !== tr.place) main.appendChild(el('div', 'trip-sub', sub));
+    if (tr.items.length) {
+      var chips = el('div', 'trip-chips');
+      tr.items.forEach(function (it, i) {
+        var c = btn('trip-chip' + (it.ok ? ' ok' : ''), it.t, function (e) {
+          e.stopPropagation();
+          var items = tr.items.map(function (x, j) { return j === i ? { t: x.t, ok: !x.ok } : x; });
+          Store.updateTask(t.id, { trip: Object.assign({}, tr, { items: items }) });
+          refresh();
+        });
+        c.title = it.ok ? '실음 — 누르면 취소' : '누르면 실음';
+        chips.appendChild(c);
+      });
+      main.appendChild(chips);
+    }
+    main.onclick = function () { openTripSheet({ task: t }); };
+    row.appendChild(main);
+    var go = btn('trip-go', '🧭 길안내', function (e) { e.stopPropagation(); goNav(tripAddr(t)); });
+    row.appendChild(go);
+    return row;
+  }
+
+  function openTripSheet(opts) {
+    var o = opts || {};
+    var t = o.task || null;
+    var ts = tripSettings();
+    var f = {
+      kind: t ? t.trip.kind : '현장',
+      date: t ? t.date : (o.date || today()),
+      time: t ? t.time : '',
+      place: t ? t.trip.place : '',
+      siteId: t && t.link && t.link.siteId ? t.link.siteId : '',
+      items: t ? t.trip.items.map(function (x) { return { t: x.t, ok: x.ok }; }) : []
+    };
+    var touched = !!t;   // 직접 고친 챙길 것은 종류를 바꿔도 안 덮는다
+    function autoItems() {
+      var s = f.siteId && Store.getSite(f.siteId);
+      return (f.kind === '현장' ? siteItems(s, f.date) : []).concat(ts.defaults[f.kind] || []);
+    }
+    if (!t) f.items = autoItems().map(function (x) { return { t: x, ok: false }; });
+    openSheet(t ? '🚗 갈 곳 고치기' : '🚗 내 일정 — 갈 곳 넣기', function (body) {
+      var s1 = section(body, '종류');
+      var kinds = chipRow(s1, Share.TRIP_KINDS.map(function (k) { return { value: k, label: TRIP_IC[k] + ' ' + (k === '견적' ? '견적·실측' : k) }; }), f.kind, function (v) {
+        f.kind = v;
+        Array.prototype.forEach.call(kinds.children, function (c, i) { c.classList.toggle('on', Share.TRIP_KINDS[i] === v); });
+        if (!touched) { f.items = autoItems().map(function (x) { return { t: x, ok: false }; }); paintItems(); }
+        hint.textContent = v === '현장' ? '현장을 고르면 주소·필름 번호가 저절로 들어가요' : '';
+      });
+      var s2 = section(body, '날짜 · 시간');
+      var dr = el('div', 'trip-dt');
+      var di = el('input', 'task-input'); di.type = 'date'; di.value = f.date; di.onchange = function () { f.date = di.value; fillSites(); };
+      var ti = el('input', 'task-input'); ti.type = 'time'; ti.value = f.time; ti.step = 600; ti.onchange = function () { f.time = ti.value; };
+      dr.appendChild(di); dr.appendChild(ti); s2.appendChild(dr);
+      var s3 = section(body, '어디');
+      var siteBox = el('div', '');
+      s3.appendChild(siteBox);
+      var pi = el('input', 'task-input'); pi.placeholder = '예: 부천 중동 ○○아파트 101동, ○○필름 인천점'; pi.value = f.place;
+      pi.oninput = function () { f.place = pi.value; };
+      s3.appendChild(pi);
+      var hint = el('p', 'sheet-hint', f.kind === '현장' ? '현장을 고르면 주소·필름 번호가 저절로 들어가요' : '');
+      s3.appendChild(hint);
+      function fillSites() {
+        siteBox.innerHTML = '';
+        var base = f.date || today();
+        var near = Store.state.sites.filter(function (s) {
+          if (s.id === f.siteId) return true;
+          if (!Share.isIsoDate(s.date)) return false;
+          return s.date >= Share.addDays(base, -30) && s.date <= Share.addDays(base, 45);
+        }).sort(function (a, b) { return Math.abs(Date.parse(a.date) - Date.parse(base)) - Math.abs(Date.parse(b.date) - Date.parse(base)); }).slice(0, 40);
+        if (!near.length) return;
+        siteBox.appendChild(selectBox(near.map(function (s) {
+          var c = Store.getClient(s.clientId);
+          return { value: s.id, label: Share.titleLine(s) + (c ? ' · ' + c.name : '') + (s.date ? ' (' + Share.shortDate(s.date) + ')' : '') };
+        }), f.siteId, function (v) {
+          f.siteId = v;
+          var s = v && Store.getSite(v);
+          if (s) { f.place = Share.titleLine(s); pi.value = f.place; }
+          if (s && f.kind === '현장') {
+            var have = f.items.map(function (x) { return x.t; });
+            siteItems(s, f.date).forEach(function (x) { if (have.indexOf(x) === -1) f.items.push({ t: x, ok: false }); });
+            paintItems();
+          }
+        }, '등록된 현장에서 고르기 (안 골라도 돼요)'));
+      }
+      fillSites();
+      var s4 = section(body, '챙길 것');
+      var list = el('div', 'trip-ck-list');
+      s4.appendChild(list);
+      function paintItems() {
+        list.innerHTML = '';
+        f.items.forEach(function (it, i) {
+          var line = el('div', 'trip-ck');
+          var bx = btn('trip-bx' + (it.ok ? ' on' : ''), it.ok ? '✓' : '', function () { it.ok = !it.ok; paintItems(); });
+          bx.setAttribute('aria-label', it.t + (it.ok ? ' 실음 취소' : ' 실음'));
+          line.appendChild(bx);
+          line.appendChild(el('span', 'trip-ck-t', it.t));
+          var x = btn('trip-ck-x', '✕', function () { f.items.splice(i, 1); touched = true; paintItems(); });
+          x.setAttribute('aria-label', it.t + ' 빼기');
+          line.appendChild(x);
+          list.appendChild(line);
+        });
+      }
+      paintItems();
+      var addRow = el('div', 'trip-ck-add');
+      var ai = el('input', 'task-input'); ai.placeholder = '＋ 직접 적기 (예: 문짝 샘플 조각)';
+      var addIt = function () {
+        var v = ai.value.trim(); if (!v) return;
+        if (!f.items.some(function (x) { return x.t === v; })) f.items.push({ t: v, ok: false });
+        ai.value = ''; touched = true; paintItems(); ai.focus();
+      };
+      ai.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); addIt(); } };
+      addRow.appendChild(ai);
+      addRow.appendChild(btn('btn-sm', '넣기', addIt));
+      s4.appendChild(addRow);
+
+      var act = el('div', 'task-foot');
+      if (t) {
+        act.appendChild(btn('btn-sm btn-danger', '삭제', function () {
+          d.modalConfirm('갈 곳 삭제', '"' + (t.trip.place || t.title) + '" 을(를) 지울까요?', '삭제', true).then(function (ok) {
+            if (!ok) return;
+            Store.deleteTask(t.id); d.toast('지웠어요'); closeSheet();
+          });
+        }));
+        act.appendChild(btn('btn-sm', t.done ? '↺ 다시 갈 곳으로' : '✓ 다녀옴', function () {
+          if (t.done) Store.uncompleteTask(t.id); else Store.completeTask(t.id, '');
+          closeSheet();
+        }));
+      }
+      act.appendChild(btn('btn-sm primary task-ok', t ? '저장' : '넣기', function () {
+        if (ai.value.trim()) addIt();
+        var place = f.place.trim();
+        var site = f.siteId && Store.getSite(f.siteId);
+        if (!place && !site) { d.toast('어디로 가는지 적어 주세요'); pi.focus(); return; }
+        var patch = {
+          title: TRIP_IC[f.kind] + ' ' + (place || Share.titleLine(site)),
+          date: Share.isIsoDate(f.date) ? f.date : today(),
+          time: f.time || '',
+          link: site ? { type: 'site', id: site.id, siteId: site.id, label: Share.titleLine(site) } : null,
+          trip: { kind: f.kind, place: place, items: f.items }
+        };
+        if (t) Store.updateTask(t.id, patch); else Store.addTask(patch);
+        // 직접 적은 챙길 것은 그 종류 기본으로 기억 (현장 필름 번호는 현장마다 달라 빼고)
+        var auto = f.kind === '현장' ? siteItems(site, f.date) : [];
+        var def = (ts.defaults[f.kind] || []).slice();
+        f.items.forEach(function (x) { if (auto.indexOf(x.t) === -1 && x.t.indexOf('필름 ') !== 0 && def.indexOf(x.t) === -1) def.push(x.t); });
+        if (def.length !== (ts.defaults[f.kind] || []).length) {
+          var nd = Object.assign({}, ts.defaults); nd[f.kind] = def.slice(-20);
+          Store.setSettings({ trip: Object.assign({}, ts, { defaults: nd }) });
+        }
+        dayTab[patch.date] = 'trip';
+        d.toast('🚗 ' + Share.dayLabel(patch.date) + (patch.time ? ' ' + patch.time : '') + ' ' + (place || Share.titleLine(site)) + ' 넣었어요');
+        closeSheet();
+      }));
+      body.appendChild(act);
+    });
+  }
+
+  // 🚚 실을 것 — 그날 갈 곳들의 챙길 것 + 매번 챙기는 것. 몇 개 실었나 { ok, all }
+  function loadCount(iso) {
+    var ok = 0, all = 0;
+    tripsOn(iso).forEach(function (t) { if (t.done) return; t.trip.items.forEach(function (x) { all++; if (x.ok) ok++; }); });
+    if (all || tripsOn(iso).some(function (t) { return !t.done; })) {
+      var ts = tripSettings(), got = ts.loaded[iso] || [];
+      ts.always.forEach(function (x) { all++; if (got.indexOf(x) !== -1) ok++; });
+    }
+    return { ok: ok, all: all };
+  }
+  // 오늘 카드 맨 위 — 저녁(오후 5시 뒤)이면 내일 실을 것, 아침이면 오늘 아직 안 실은 것
+  function loadBanner() {
+    var h = new Date().getHours();
+    var iso = h >= 17 ? Share.addDays(today(), 1) : today();
+    var c = loadCount(iso);
+    if (!c.all || c.ok === c.all) return null;
+    var b = btn('trip-banner', '🚚 ' + (iso === today() ? '오늘' : '내일 ' + Share.dayLabel(iso)) + ' 실을 것 — ' + (c.all - c.ok) + '개 남음 ›', function () { openLoadSheet(iso); });
+    return b;
+  }
+  function openLoadSheet(iso) {
+    openSheet('🚚 ' + Share.dayLabel(iso) + ' 실을 것', function (body) {
+      var wrap = el('div', 'load-wrap');
+      body.appendChild(wrap);
+      function paint() {
+        wrap.innerHTML = '';
+        var c = loadCount(iso);
+        var trips = tripsOn(iso).filter(function (t) { return !t.done; });
+        wrap.appendChild(el('div', 'load-sum', '갈 곳 ' + trips.length + '곳 · ' + c.all + '개 중 ' + c.ok + '개 실음'));
+        var bar = el('div', 'load-bar'); var fill = el('i', ''); fill.style.width = (c.all ? Math.round(c.ok / c.all * 100) : 0) + '%'; bar.appendChild(fill); wrap.appendChild(bar);
+        var line = function (label, on, toggle) {
+          var r = btn('trip-ck load', '', toggle);
+          r.appendChild(el('span', 'trip-bx' + (on ? ' on' : ''), on ? '✓' : ''));
+          r.appendChild(el('span', 'trip-ck-t', label));
+          wrap.appendChild(r);
+        };
+        trips.forEach(function (t) {
+          wrap.appendChild(el('div', 'load-grp', '📍 ' + (t.time ? t.time + ' ' : '') + (t.trip.place || t.title)));
+          if (!t.trip.items.length) wrap.appendChild(el('p', 'sheet-hint', '챙길 것 없음 — 갈 곳을 눌러 넣을 수 있어요'));
+          t.trip.items.forEach(function (it, i) {
+            line(it.t, it.ok, function () {
+              var cur = Store.getTask(t.id); if (!cur) return;
+              var items = cur.trip.items.map(function (x, j) { return j === i ? { t: x.t, ok: !x.ok } : x; });
+              Store.updateTask(t.id, { trip: Object.assign({}, cur.trip, { items: items }) });
+              paint();
+            });
+          });
+        });
+        var ts = tripSettings();
+        wrap.appendChild(el('div', 'load-grp always', '🧰 매번 챙기는 것'));
+        ts.always.forEach(function (x) {
+          var got = ts.loaded[iso] || [];
+          line(x, got.indexOf(x) !== -1, function () {
+            var s2 = tripSettings(); var g = (s2.loaded[iso] || []).slice();
+            var k = g.indexOf(x); if (k === -1) g.push(x); else g.splice(k, 1);
+            var ld = Object.assign({}, s2.loaded); ld[iso] = g;
+            Store.setSettings({ trip: Object.assign({}, s2, { loaded: ld }) });
+            paint();
+          });
+        });
+        var ed = btn('trip-always-edit', '✎ 매번 챙기는 것 고치기', function () {
+          var v = prompt('매번 챙기는 것 (쉼표로 나눠 적기)', ts.always.join(', '));
+          if (v == null) return;
+          var list = v.split(/[,\n]/).map(function (x) { return x.trim(); }).filter(Boolean);
+          Store.setSettings({ trip: Object.assign({}, tripSettings(), { always: list }) });
+          paint();
+        });
+        wrap.appendChild(ed);
+      }
+      paint();
+    });
+  }
+
   function bindSheet() {
     $('taskClose').onclick = closeSheet;
     $('taskSheet').addEventListener('click', function (e) { if (e.target === $('taskSheet')) closeSheet(); });
@@ -870,6 +1173,9 @@
     init: init,
     scheduleGroups: scheduleGroups,
     openTaskDays: openTaskDays,
+    tripDays: tripDays,
+    openTripSheet: openTripSheet,
+    openLoadSheet: openLoadSheet,
     renderTaskRow: renderTaskRow,
     renderTaskDay: renderTaskDay,
     renderOverdueBox: renderOverdueBox,

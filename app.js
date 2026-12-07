@@ -1063,6 +1063,7 @@
     // 폰에 기억해 둔 보기 방식을 그린다 (다른 기기에서 바꾼 게 restore 로 들어와도 맞춘다)
     calShow = CAL_SHOWS.indexOf(state.settings.calShow) !== -1 ? state.settings.calShow : 'count';
     taskDays = TaskUI.openTaskDays();
+    tripDays = TaskUI.tripDays();
     filmDays = calShow === 'film' ? Share.dateFilms(state.sites) : {};
     holdDays = {};
     Object.keys(state.settings.holds || {}).forEach(function (iso) {
@@ -1079,6 +1080,7 @@
   var filmDays = {};   // 필름 보기: 시공 첫날 칸의 필름 번호 { iso: [{ code, dup }] } (2026-10-22)
   var holdDays = {};   // 대기 인원이 남은 날 { iso: [이름] } — 인원 보기에 주황 '대기' (2026-10-14)
   var taskDays = {};   // 안 끝난 할 일이 있는 날 { iso: 건수 } — 달력 칸에 주황 점 (2026-10-14)
+  var tripDays = {};   // 🚗 사장님이 갈 곳 수 { iso: n } — 달력 칸 아래 주황 표시 (12/8)
   function calCell(iso, opts) {
     var o = opts || {};
     var today = Share.todayIso();
@@ -1182,6 +1184,7 @@
     else mark.className = 'schcal-free';
     b.appendChild(mark);
     if (taskDays[iso]) { var tdot = document.createElement('span'); tdot.className = 'schcal-task'; b.appendChild(tdot); }
+    if (tripDays[iso]) { var trp = document.createElement('span'); trp.className = 'schcal-trip'; trp.textContent = '🚗' + tripDays[iso]; b.appendChild(trp); }
     b.title = dateLabel(iso) + (Share.holidayName(iso) ? ' ' + Share.holidayName(iso) : '') + (o.svc ? ' · AS ' + o.svc + '건' : '') + ' · ' +
       (n ? '현장 ' + n + '건' + (n >= 2 && !past ? ' (겹침)' : '') + (rgs.length ? ' — ' + rgs.join(', ') : '')
          : '현장 없음') +
@@ -1834,11 +1837,13 @@
     addSheetStep('일정 넣기', '어떤 일정인가요?', function (wrap) {
       [['➕ 신규 현장', '새 현장을 이 날짜로 만듭니다', 'site'],
        ['🔧 AS·추가작업', '이미 한 현장에 AS·추가작업을 이 날짜로 잡습니다', 'svc'],
+       ['🚗 내 일정', '현장 방문·견적·대리점 — 갈 곳과 챙길 것을 적습니다', 'trip'],
        ['📝 할 일', '통화·필름 주문·인원 모집·챙길 것 — 이 날짜로 적습니다', 'task']].forEach(function (k) {
         var b = document.createElement('button'); b.type = 'button'; b.className = 'add-kind add-kind-' + k[2];
         b.innerHTML = '<b>' + esc(k[0]) + '</b><span>' + esc(k[1]) + '</span>';
         b.onclick = function () {
           if (k[2] === 'task') { closeNewSiteSheet(); TaskUI.openTaskSheet({ date: newSiteDate }); return; }
+          if (k[2] === 'trip') { closeNewSiteSheet(); TaskUI.openTripSheet({ date: newSiteDate }); return; }
           pickClientStep(k[2]);
         };
         wrap.appendChild(b);

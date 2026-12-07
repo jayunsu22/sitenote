@@ -2066,6 +2066,35 @@
     return out.sort(function (a, b) { return a.days - b.days; });
   }
   function helloText(text, row) { return String(text || '').split('{이름}').join(row.who || row.name); }
+  /* 🚗 내 동선 (12/8 사장님: 현장·대리점·견적 다니는 일정과 챙겨갈 자재) — 할 일에 trip 을 붙인 것.
+     trip = { kind: 현장|견적|대리점|기타, place, items: [{ t, ok }] } — 날짜·시간·현장 연결은 할 일 칸 그대로 */
+  var TRIP_KINDS = ['현장', '견적', '대리점', '기타'];
+  var TRIP_AUTO = { 현장: [], 견적: ['샘플북', '레이저 줄자', '견적서 양식'], 대리점: ['주문할 필름 목록', '반품할 것'], 기타: [] };
+  function normalizeTrip(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var seen = {};
+    var items = (Array.isArray(raw.items) ? raw.items : []).map(function (x) {
+      return typeof x === 'string' ? { t: x.trim(), ok: false } : { t: String((x && x.t) || '').trim(), ok: !!(x && x.ok) };
+    }).filter(function (x) { if (!x.t || seen[x.t]) return false; seen[x.t] = 1; return true; }).slice(0, 40);
+    return { kind: TRIP_KINDS.indexOf(raw.kind) !== -1 ? raw.kind : '기타', place: String(raw.place || '').trim(), items: items };
+  }
+  // settings.trip = { defaults: { 종류: [자주 넣는 것] }, always: [매번 챙기는 것], loaded: { 날짜: [실은 매번 것] } }
+  function normalizeTripSettings(raw, today) {
+    var r = raw && typeof raw === 'object' ? raw : {};
+    var list = function (a, def) { return Array.isArray(a) ? a.map(function (x) { return String(x || '').trim(); }).filter(Boolean).slice(0, 30) : def.slice(); };
+    var defaults = {};
+    TRIP_KINDS.forEach(function (k) { defaults[k] = list(r.defaults && r.defaults[k], TRIP_AUTO[k]); });
+    var loaded = {};
+    Object.keys(r.loaded || {}).forEach(function (iso) { if (isIsoDate(iso) && (!today || iso >= addDays(today, -3)) && Array.isArray(r.loaded[iso])) loaded[iso] = list(r.loaded[iso], []); });
+    return { defaults: defaults, always: list(r.always, ['공구가방', '사다리']), loaded: loaded };
+  }
+  // 카톡·보고서 한 줄 — '🚗 15:30 견적 부천 중동 · 챙길 것 샘플북, 레이저 줄자'
+  function tripLine(t) {
+    var tr = t && t.trip; if (!tr) return t ? t.title : '';
+    var left = tr.items.filter(function (x) { return !x.ok; }).map(function (x) { return x.t; });
+    return '🚗 ' + (t.time ? t.time + ' ' : '') + tr.kind + ' ' + (tr.place || t.title) + (left.length ? ' · 챙길 것 ' + left.join(', ') : '');
+  }
+
   function dailyReport(sites, settings, tasks, today) {
     settings = settings || {};
     var tomorrow = addDays(today, 1), done = [], next = [];
@@ -2129,7 +2158,7 @@
       if (!t || !t.title) return;
       if (t.done && t.doneAt && dayOf(t.doneAt) === today) done.push({ kind: 'task', title: t.title, res: str(t.result) });
       // 업체가 부탁한 일 (11/5)은 끝낼 때까지 날마다 올린다
-      if (!t.done && (str(t.date) === tomorrow || (t.fromVendor && str(t.date) && str(t.date) < tomorrow))) next.push({ id: 'task:' + t.id, kind: 'task', title: t.title, res: str(t.time), siteId: t.link && t.link.siteId || '', act: '' });
+      if (!t.done && (str(t.date) === tomorrow || (t.fromVendor && str(t.date) && str(t.date) < tomorrow))) next.push({ id: 'task:' + t.id, kind: 'task', title: t.trip ? tripLine(t) : t.title, res: str(t.time), siteId: t.link && t.link.siteId || '', act: '' });
     });
     // 월요일 보고서 — 👋 안부 인사 카드 (몇 곳인지는 앱이 열 때 센다)
     if (new Date(today + 'T00:00:00Z').getUTCDay() === 1) next.push({ id: 'hello:' + today, kind: 'hello', title: '연락 뜸한 업체 안부 인사', res: '', siteId: '', act: '' });
@@ -2909,6 +2938,7 @@
     recruitAskText: recruitAskText,
     recruitMulti: recruitMulti,
     dailyReport: dailyReport,
+    TRIP_KINDS: TRIP_KINDS, TRIP_AUTO: TRIP_AUTO, normalizeTrip: normalizeTrip, normalizeTripSettings: normalizeTripSettings, tripLine: tripLine,
     reportItemDone: reportItemDone,
     filmVendorPatch: filmVendorPatch,
     workerInfoText: workerInfoText,

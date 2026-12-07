@@ -53,7 +53,8 @@
       taskPresets: DEFAULT_TASK_PRESETS.slice(),               // 할 일 빠른 버튼 (2026-10-14)
       evals: {},                                               // 팀원 하루 평가 { 이름: { 날짜: {s, n} } } (2026-10-23, 화면은 뺐고 값만 둔다)
       tracked: [],                                             // 작업내역을 보는 팀원 이름 — 명단에 'N일차' (2026-10-24)
-      checks: Share.normalizeChecks()                          // 업체 확인 질문 (2026-11-01) — 노트북이 1주 전 업체 방에 번호 매겨 묻는다
+      checks: Share.normalizeChecks(),                         // 업체 확인 질문 (2026-11-01) — 노트북이 1주 전 업체 방에 번호 매겨 묻는다
+      trip: Share.normalizeTripSettings()                      // 🚗 내 동선 챙길 것 (12/8)
     };
   }
   function stringList(arr, fallback) {
@@ -240,7 +241,8 @@
       createdAt: Number(raw.createdAt) || 0,
       updatedAt: Number(raw.updatedAt) || 0,
       fromVendor: !!raw.fromVendor,   // 업체가 카톡으로 부탁한 일 (11/5) — 끝낼 때까지 업무일정표에
-      order: Math.max(0, Math.floor(Number(raw.order) || 0))   // 그날 안 순서 (0 = 안 정함, 2026-10-24)
+      order: Math.max(0, Math.floor(Number(raw.order) || 0)),  // 그날 안 순서 (0 = 안 정함, 2026-10-24)
+      trip: Share.normalizeTrip(raw.trip)                      // 🚗 내 동선 (12/8) — 있으면 할 일 대신 동선에
     };
   }
   function normalizeTasks(raw) { return (Array.isArray(raw) ? raw : []).map(normalizeTask).filter(Boolean); }
@@ -279,6 +281,7 @@
       state.settings.evals = Share.normalizeEvals(state.settings.evals);
       state.settings.tracked = stringList(state.settings.tracked, []);
       state.settings.checks = Share.normalizeChecks(state.settings.checks);   // 예전 저장엔 없다 → 기본 질문
+      state.settings.trip = Share.normalizeTripSettings(state.settings.trip, Share.todayIso());
       state.clients = (parsed.clients || []).map(normalizeClient);
       state.tasks = normalizeTasks(parsed.tasks);
       state.sites = (parsed.sites || []).map(function (r) { return normalizeSite(r, state.settings.supplyDefaults); });
@@ -314,7 +317,7 @@
       people: state.settings.people, reviewQuestions: state.settings.reviewQuestions, reviewTags: state.settings.reviewTags,
       serviceTools: state.settings.serviceTools, taskRules: state.settings.taskRules, holds: state.settings.holds,
       taskPresets: state.settings.taskPresets, income: state.settings.income, evals: state.settings.evals, tracked: state.settings.tracked,
-      checks: state.settings.checks };
+      checks: state.settings.checks, trip: state.settings.trip };
   }
 
   // ---------- 거래처 ----------
@@ -914,12 +917,13 @@
   // ---------- 설정 ----------
   // 서버로 보내는 설정 칸 (settingsForSync 와 같다). 나머지 — 백업키·마지막 화면·마지막 탭·
   // 달력 보기 방식 — 는 이 폰(이 브라우저)에만 둔다
-  var SYNCED_SETTINGS = ['questions', 'team', 'supplyDefaults', 'stockLow', 'filmVendors', 'people', 'reviewQuestions', 'reviewTags', 'serviceTools', 'taskRules', 'holds', 'taskPresets', 'income', 'evals', 'tracked', 'checks', 'recruitPick'];
+  var SYNCED_SETTINGS = ['questions', 'team', 'supplyDefaults', 'stockLow', 'filmVendors', 'people', 'reviewQuestions', 'reviewTags', 'serviceTools', 'taskRules', 'holds', 'taskPresets', 'income', 'evals', 'tracked', 'checks', 'recruitPick', 'trip'];
   function setSettings(patch) {
     Object.assign(state.settings, patch);
     if (patch && patch.questions) state.settings.questions = Object.assign({}, Share.DEFAULT_QUESTIONS, patch.questions);
     if (patch && patch.taskRules) state.settings.taskRules = Share.normalizeTaskRules(patch.taskRules);
     if (patch && patch.checks) state.settings.checks = Share.normalizeChecks(patch.checks);
+    if (patch && patch.trip) state.settings.trip = Share.normalizeTripSettings(patch.trip, Share.todayIso());
     // 보내는 칸이 바뀐 때만 올린다 (2026-09-24).
     // 예전엔 화면만 옮겨도(lastView·lastTab) 설정 전체를 올렸다. 그래서 다른 브라우저에서 앱을
     // 열기만 해도 그쪽의 빈 팀원 명단·부자재 기본값이 백업을 덮어썼다 — 위젯이 네이버 브라우저로
@@ -1047,6 +1051,7 @@
         state.settings.evals = Share.normalizeEvals(ds.evals);      // 팀원 하루 평가 (2026-10-23) — 예전 백업엔 없다
         state.settings.tracked = stringList(ds.tracked, []);         // 작업내역 보는 팀원 (2026-10-24)
         state.settings.checks = Share.normalizeChecks(ds.checks);     // 업체 확인 질문 (2026-11-01) — 예전 백업엔 없다
+        state.settings.trip = Share.normalizeTripSettings(ds.trip, Share.todayIso());   // 🚗 내 동선 (12/8)
         state.clients = (data.clients || []).map(normalizeClient);
         // 할 일 (2026-10-14) — 옛 서버(할일 표 없음)는 tasks 를 안 준다. 그때는 폰의 할 일을 지우지 않는다
         if (Array.isArray(data.tasks)) state.tasks = normalizeTasks(data.tasks);
