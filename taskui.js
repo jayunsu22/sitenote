@@ -283,10 +283,15 @@
       .sort(function (a, b) { return String(a.time || '99').localeCompare(String(b.time || '99')); });
   }
   function tripSite(t) { var r = t.link && resolve(t.link); return r && r.site ? r.site : null; }
-  function tripAddr(t) { var s = tripSite(t); return (s && Share.navAddress(s)) || t.trip.place || t.title; }
+  function vendorOf(id) { return id ? Share.filmVendors(Store.state.settings).filter(function (v) { return v.id === id; })[0] || null : null; }
+  // 길안내 주소: 직접 적은 주소 → 대리점 주소 → 현장 주소 → 이름 (12/9 사장님: 대리점은 이름만으론 길안내가 안 됐다)
+  function tripAddr(t) {
+    var v = vendorOf(t.trip.vendorId), s = tripSite(t);
+    return t.trip.addr || (v && v.addr) || (s && Share.navAddress(s)) || t.trip.place || t.title;
+  }
   function goNav(addr) {
     if (!addr) { d.toast('어디로 갈지 먼저 적어 주세요'); return; }
-    try { if (navigator.clipboard) navigator.clipboard.writeText(addr); } catch (e) { /* 복사 못 해도 길안내는 */ }
+    try { if (navigator.clipboard) navigator.clipboard.writeText(addr).catch(function () { /* 복사 못 해도 길안내는 */ }); } catch (e) { /* 복사 못 해도 길안내는 */ }
     d.toast('🧭 ' + addr + ' — 내비 앱을 고르세요');
     location.href = 'geo:0,0?q=' + encodeURIComponent(addr);
   }
@@ -341,6 +346,8 @@
       time: t ? t.time : '',
       place: t ? t.trip.place : '',
       siteId: t && t.link && t.link.siteId ? t.link.siteId : '',
+      vendorId: t ? t.trip.vendorId : '',
+      addr: t ? t.trip.addr : '',
       items: t ? t.trip.items.map(function (x) { return { t: x.t, ok: x.ok }; }) : []
     };
     var touched = !!t;   // 직접 고친 챙길 것은 종류를 바꿔도 안 덮는다
@@ -356,6 +363,7 @@
         Array.prototype.forEach.call(kinds.children, function (c, i) { c.classList.toggle('on', Share.TRIP_KINDS[i] === v); });
         if (!touched) { f.items = autoItems().map(function (x) { return { t: x, ok: false }; }); paintItems(); }
         hint.textContent = v === '현장' ? '현장을 고르면 주소·필름 번호가 저절로 들어가요' : '';
+        paintVendors();
       });
       var s2 = section(body, '날짜 · 시간');
       var dr = el('div', 'trip-dt');
@@ -363,11 +371,35 @@
       var ti = el('input', 'task-input'); ti.type = 'time'; ti.value = f.time; ti.step = 600; ti.onchange = function () { f.time = ti.value; };
       dr.appendChild(di); dr.appendChild(ti); s2.appendChild(dr);
       var s3 = section(body, '어디');
+      var vendBox = el('div', 'trip-vend');
+      s3.appendChild(vendBox);
       var siteBox = el('div', '');
       s3.appendChild(siteBox);
       var pi = el('input', 'task-input'); pi.placeholder = '예: 부천 중동 ○○아파트 101동, ○○필름 인천점'; pi.value = f.place;
       pi.oninput = function () { f.place = pi.value; };
       s3.appendChild(pi);
+      // 📍 길안내 주소 — 대리점을 고르면 저장해 둔 주소가 들어가고, 여기 적으면 그 대리점 주소로 저장 (12/9)
+      var adi = el('input', 'task-input trip-addr'); adi.placeholder = '📍 길안내 주소 (예: 인천 서구 가좌동 123-4)'; adi.value = f.addr;
+      adi.oninput = function () { f.addr = adi.value; };
+      s3.appendChild(adi);
+      function paintVendors() {
+        vendBox.innerHTML = '';
+        if (f.kind !== '대리점') return;
+        var vs = Share.filmVendors(Store.state.settings);
+        if (!vs.length) { vendBox.appendChild(el('p', 'sheet-hint', '대리점 이름과 주소를 아래에 적으면 다음부터 골라 쓸 수 있어요')); return; }
+        var row = el('div', 'chips chips-pick task-chips');
+        vs.forEach(function (v) {
+          row.appendChild(btn('chip pick' + (f.vendorId === v.id ? ' on' : ''), (v.addr ? '📍 ' : '') + v.name, function () {
+            f.vendorId = f.vendorId === v.id ? '' : v.id;
+            if (f.vendorId) { f.place = v.name; pi.value = v.name; f.addr = v.addr || ''; adi.value = f.addr; if (!v.addr) adi.focus(); }
+            paintVendors();
+          }));
+        });
+        vendBox.appendChild(row);
+        var cur = f.vendorId && vendorOf(f.vendorId);
+        vendBox.appendChild(el('p', 'sheet-hint', cur ? (cur.addr ? '📍 ' + cur.addr : '⚠ ' + cur.name + ' 주소가 없어요 — 아래 칸에 적으면 저장돼요') : '대리점을 고르면 저장된 주소로 길안내해요 (📍 = 주소 있음)'));
+      }
+      paintVendors();
       var hint = el('p', 'sheet-hint', f.kind === '현장' ? '현장을 고르면 주소·필름 번호가 저절로 들어가요' : '');
       s3.appendChild(hint);
       function fillSites() {
@@ -385,7 +417,7 @@
         }), f.siteId, function (v) {
           f.siteId = v;
           var s = v && Store.getSite(v);
-          if (s) { f.place = Share.titleLine(s); pi.value = f.place; }
+          if (s) { f.place = Share.titleLine(s); pi.value = f.place; f.addr = Share.navAddress(s) || ''; adi.value = f.addr; }
           if (s && f.kind === '현장') {
             var have = f.items.map(function (x) { return x.t; });
             siteItems(s, f.date).forEach(function (x) { if (have.indexOf(x) === -1) f.items.push({ t: x, ok: false }); });
@@ -447,8 +479,18 @@
           date: Share.isIsoDate(f.date) ? f.date : today(),
           time: f.time || '',
           link: site ? { type: 'site', id: site.id, siteId: site.id, label: Share.titleLine(site) } : null,
-          trip: { kind: f.kind, place: place, items: f.items }
+          trip: { kind: f.kind, place: place, items: f.items, addr: '', vendorId: f.kind === '대리점' ? f.vendorId : '' }
         };
+        // 📍 주소: 대리점이면 대리점에 저장(없던 대리점은 새로 만든다), 아니면 이 갈 곳에만
+        var addr = (f.addr || '').trim();
+        if (f.kind === '대리점' && place) {
+          var vlist = Share.filmVendors(Store.state.settings), vi = -1;
+          vlist.forEach(function (v, i) { if ((f.vendorId && v.id === f.vendorId) || (!f.vendorId && v.name === place)) vi = i; });
+          if (vi === -1 && addr) { vlist.push({ id: 'v' + Date.now().toString(36), name: place, people: [], addr: addr }); vi = vlist.length - 1; Store.setSettings({ filmVendors: vlist }); d.toast('📍 ' + place + ' 대리점 주소를 저장했어요'); }
+          else if (vi !== -1 && addr && vlist[vi].addr !== addr) { vlist[vi].addr = addr; Store.setSettings({ filmVendors: vlist }); }
+          if (vi !== -1) patch.trip.vendorId = vlist[vi].id;
+          else patch.trip.addr = addr;
+        } else patch.trip.addr = site && addr === Share.navAddress(site) ? '' : addr;
         if (t) Store.updateTask(t.id, patch); else Store.addTask(patch);
         // 직접 적은 챙길 것은 그 종류 기본으로 기억 (현장 필름 번호는 현장마다 달라 빼고)
         var auto = f.kind === '현장' ? siteItems(site, f.date) : [];

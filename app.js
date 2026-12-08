@@ -7672,6 +7672,13 @@
       };
       head.appendChild(star); head.appendChild(nameIn); head.appendChild(del);
       card.appendChild(head);
+      // 📍 주소 (12/9 사장님) — 🚗 동선에서 이 대리점을 고르면 이 주소로 길안내
+      var ad = el2('div', 'fv-addr');
+      var adIn = document.createElement('input'); adIn.type = 'text'; adIn.value = v.addr || ''; adIn.autocomplete = 'off';
+      adIn.placeholder = '📍 주소 (길안내용, 예: 인천 서구 가좌동 123-4)';
+      adIn.addEventListener('input', function () { var list = vendorsNow(); list[vi].addr = adIn.value; saveVendors(list); });
+      ad.appendChild(adIn);
+      card.appendChild(ad);
 
       var people = v.people.slice();
       if (fvDraftIdx === vi) people.push({ name: '', phone: '' });   // 아직 안 적은 빈 줄

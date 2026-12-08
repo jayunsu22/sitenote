@@ -1626,7 +1626,7 @@
     var people = (Array.isArray(v.people) ? v.people : []).map(function (p) {
       return { name: str(p && p.name), phone: str(p && p.phone) };
     }).filter(function (p) { return p.name || p.phone; });
-    return { id: str(v.id) || ('v' + (i + 1) + '_' + str(v.name).replace(/\s+/g, '')), name: str(v.name), people: people };
+    return { id: str(v.id) || ('v' + (i + 1) + '_' + str(v.name).replace(/\s+/g, '')), name: str(v.name), people: people, addr: str(v.addr) };   // addr: 길안내 주소 (12/9)
   }
   function filmVendors(settings) {
     return (((settings || {}).filmVendors) || []).map(normalizeVendor).filter(function (v) { return v.name; });
@@ -2116,7 +2116,8 @@
     var items = (Array.isArray(raw.items) ? raw.items : []).map(function (x) {
       return typeof x === 'string' ? { t: x.trim(), ok: false } : { t: String((x && x.t) || '').trim(), ok: !!(x && x.ok) };
     }).filter(function (x) { if (!x.t || seen[x.t]) return false; seen[x.t] = 1; return true; }).slice(0, 40);
-    return { kind: TRIP_KINDS.indexOf(raw.kind) !== -1 ? raw.kind : '기타', place: String(raw.place || '').trim(), items: items };
+    return { kind: TRIP_KINDS.indexOf(raw.kind) !== -1 ? raw.kind : '기타', place: String(raw.place || '').trim(), items: items,
+      addr: String(raw.addr || '').trim(), vendorId: String(raw.vendorId || '').trim() };   // 길안내 주소 · 고른 대리점 (12/9)
   }
   // settings.trip = { defaults: { 종류: [자주 넣는 것] }, always: [매번 챙기는 것], loaded: { 날짜: [실은 매번 것] } }
   function normalizeTripSettings(raw, today) {
