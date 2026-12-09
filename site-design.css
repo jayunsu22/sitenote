@@ -235,3 +235,7 @@
 .ask-date { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; font-size: 15px; }
 .ask-date input { min-height: 44px; padding: 0 10px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 16px; }
 .ask-auto-list { margin: 4px 0 0; padding-left: 30px; font-size: 14.5px; line-height: 1.6; }
+/* 📷 현장사진 버튼 (12/9) — 버튼이 넷이라 업체명은 한 줄 위로, 버튼 넷은 같은 너비로 */
+#viewSite .site-head .sh-sub { flex-wrap: wrap; row-gap: 6px; }
+#viewSite .site-head .sh-sub .sh-client { flex: 1 0 100%; min-height: 24px; }
+#viewSite .site-head .sh-quote, #viewSite .site-head .sh-admin, #viewSite .site-head .sh-photo { flex: 1 1 0; min-width: 0; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

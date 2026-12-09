@@ -2117,7 +2117,19 @@
     ab.textContent = s.adminId ? '현장업무 ' + adminBadge(s) : '현장업무';
     ab.onclick = function () { openAdminSheet(s.id); };
     sub.appendChild(ab);
-    sub.appendChild(pb);   // 견적서 · 현장업무 · 시공사진 순
+    /* 📷 현장사진 (12/9 사장님) — 시공 전 현장을 구역별로. 현장사진 앱(songil …/p)이 이 현장으로 바로 열리고,
+       사진은 방문견적서와 같은 저장소라 그 앱의 [견적서로 보내기]로 견적 낼 때 그대로 쓴다 (같은 폰) */
+    var sp = document.createElement('button'); sp.type = 'button';
+    sp.className = 'sh-photo sh-scene';
+    sp.textContent = '현장사진';
+    sp.title = '시공 전 현장을 구역별로 찍습니다 — 견적서에도 그대로 쓰입니다';
+    sp.onclick = function () {
+      var url = 'https://songil.netlify.app/p?site=' + encodeURIComponent(s.id) + '&name=' + encodeURIComponent(Share.titleLine(Store.getSite(s.id) || s));
+      var w = window.open(url, '_blank');
+      if (!w) location.href = url;
+    };
+    sub.appendChild(sp);
+    sub.appendChild(pb);   // 견적서 · 현장업무 · 현장사진 · 시공사진 순
     // 거래처명을 누르면 그 업체 탭이 열린 거래처 화면으로 (같은 업체의 다른 현장을 바로 본다)
     if (client) {
       var cb = document.createElement('button'); cb.type = 'button'; cb.className = 'sh-client';
