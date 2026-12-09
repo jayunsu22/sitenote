@@ -1,5 +1,5 @@
 // sw.js — 앱 파일만 캐시 (네트워크 우선, 실패 시 캐시). n8n webhook 은 캐시하지 않음.
-var CACHE = 'sitenote-v20261209f';
+var CACHE = 'sitenote-v20261209g';
 var FILES = ['./', './index.html', './kakao-out.js?v=20261201a', './assistant_face.jpg', './schedule.html', './order.html', './approve.html', './style.css?v=20261209b', './site-design.css?v=20261209c', './pin-lock.js?v=20261008a', './share.js?v=20261209c', './store.js?v=20261208b', './owner-key.js?v=20261119a', './adminlink.js?v=20261113c', './taskui.js?v=20261209a', './boss_chat.js?v=20261114e', './kakao.js?v=20261113m', './photo_share.js?v=20261119a', './app.js?v=20261209d', './stamp.js?v=20261106a', './voice.js?v=20261104a', './quote_requests.js?v=20261030a', './quote_link.js?v=20261203c', './app-switcher.js?v=20261020a', './manifest.json', './manifest-order.json', './manifest-approve.json', './icon-192.png', './icon-512.png', './icon-schedule-192.png', './icon-schedule-512.png', './icon-assistant-192.png', './icon-assistant-512.png', './icon-approve-192.png', './icon-approve-512.png'];
 
 self.addEventListener('install', function (e) {

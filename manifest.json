@@ -1,6 +1,6 @@
 {
-  "name": "거래처별 현장관리",
-  "short_name": "현장관리",
+  "name": "거래처관리",
+  "short_name": "거래처관리",
   "description": "거래처별 현장 메모 · 업자 질문/팀원 공유 복사",
   "start_url": "./index.html",
   "scope": "./",
