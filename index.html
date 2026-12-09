@@ -5,10 +5,10 @@
   <!-- 카톡 안에서 열리면 크롬으로 (2026-12-01) — 카톡 브라우저엔 앱 데이터가 없다 -->
   <script src="kakao-out.js?v=20261201a"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>거래처별 현장관리</title>
+  <title>거래처관리</title>
   <!-- 사장님 전용 화면 — 관리자 암호(관리자 앱과 같은 암호, 한 번 열면 같이 열림) -->
   <script src="pin-lock.js?v=20261008a" data-key="adminUnlocked"></script>
-  <link rel="stylesheet" href="style.css?v=20261209a">
+  <link rel="stylesheet" href="style.css?v=20261209b">
   <link rel="stylesheet" href="site-design.css?v=20261209c">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 
@@ -29,10 +29,11 @@
   <!-- ========== 메인 화면 ========== -->
   <section id="viewMain" class="view">
     <header class="topbar">
-      <h1 class="topbar-title">거래처별 현장관리</h1>
+      <h1 class="topbar-title">거래처관리</h1>
       <div class="topbar-actions">
         <button id="syncBadge" class="sync-badge" hidden title="백업 상태"></button>
         <button id="btnSchedule" class="icon-btn" title="일정">📅</button>
+        <button id="btnReload" class="icon-btn reload-btn" title="새로고침" aria-label="새로고침"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
         <button id="btnReviews" class="icon-btn" title="후기 모아보기">📝</button>
         <button id="btnSettings" class="icon-btn" title="설정">⚙</button>
       </div>
@@ -549,7 +550,7 @@
   <script src="kakao.js?v=20261113m"></script>
   <script src="boss_chat.js?v=20261114e"></script>
   <script src="photo_share.js?v=20261119a"></script>
-  <script src="app.js?v=20261209c"></script>
+  <script src="app.js?v=20261209d"></script>
   <script src="stamp.js?v=20261106a"></script>
   <script src="voice.js?v=20261104a"></script>
   <script src="app-switcher.js?v=20261020a" data-app-id="schedule"></script>

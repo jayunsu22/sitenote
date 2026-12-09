@@ -2105,3 +2105,8 @@ body.ps-open { overflow: hidden; }
 .fv-addr input { width: 100%; padding: 8px 9px; margin-bottom: 8px; border: 1.5px solid var(--border); border-radius: 8px; background: #fafafa; font-size: 14px; }
 .trip-vend .task-chips { margin-bottom: 4px; }
 .trip-addr { margin-top: 6px; }
+
+/* 🔄 새로고침 (12/9) */
+.reload-btn { display: grid; place-items: center; color: #1d4ed8; }
+.reload-btn.spin svg { animation: reloadSpin .7s linear infinite; }
+@keyframes reloadSpin { to { transform: rotate(360deg); } }

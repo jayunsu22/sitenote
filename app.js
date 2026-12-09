@@ -1013,6 +1013,13 @@
   $('btnBack').onclick = back;
   $('btnSettingsBack').onclick = back;
   $('btnSchedule').onclick = function () { go('#schedule'); };
+  // 🔄 새로고침 (12/9 사장님) — 새 버전 확인 후 다시 열기
+  $('btnReload').onclick = function () {
+    this.classList.add('spin');
+    var done = function () { location.reload(); };
+    if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then(function (r) { return r && r.update(); }).then(done, done);
+    else done();
+  };
   $('btnScheduleBack').onclick = function () { go(''); };
   $('btnScheduleSettings').onclick = function () { go('#settings'); };
 
