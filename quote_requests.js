@@ -365,7 +365,7 @@
         row.appendChild(t);
         row.onclick = function () {
           // 발행한 건 견적서, 아직이면 방문견적(저장함에서 이어서)
-          window.open(x.견적코드 ? VIEW + x.견적코드 : QUOTE_APP, '_blank');
+          window.open(x.견적코드 ? 보낼링크(x) : QUOTE_APP, '_blank');   // 보낸 것과 같은 꼴 (품목설명 d=1, 12/9)
         };
         item.appendChild(row);
         var del = el('button', 'qreq-del', '✕');
@@ -376,7 +376,7 @@
         var acts = el('div', 'qreq-acts');
         if (x.견적코드) {
           var see = el('button', 'qreq-act', '📄 이 견적 보기');
-          see.onclick = function () { window.open(VIEW + x.견적코드, '_blank'); };
+          see.onclick = function () { window.open(보낼링크(x), '_blank'); };   // 업체가 받은 것과 같은 꼴 — 품목설명 포함 (12/9 사장님: 설명이 빠져 보였다)
           acts.appendChild(see);
         }
         // [🔗 링크 복사] (2026-10-30) - 업체 카톡방·문자에 바로 붙여넣게. 보낸 견적과 같은 꼴로
