@@ -239,3 +239,9 @@
 #viewSite .site-head .sh-sub { flex-wrap: wrap; row-gap: 6px; }
 #viewSite .site-head .sh-sub .sh-client { flex: 1 0 100%; min-height: 24px; }
 #viewSite .site-head .sh-quote, #viewSite .site-head .sh-admin, #viewSite .site-head .sh-photo { flex: 1 1 0; min-width: 0; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 👥 현장사진 팀원 공유 체크 (12/9) — 버튼 줄 아래 한 줄. 켜지면 초록 */
+#viewSite .site-head .sh-scene-share { order: 9; flex: 1 0 100%; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 1px dashed #cfd6de; border-radius: 8px; background: #fff; color: var(--text); font-size: 13.5px; font-weight: 600; cursor: pointer; }
+#viewSite .site-head .sh-scene-share input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; accent-color: #059669; }
+#viewSite .site-head .sh-scene-share span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#viewSite .site-head .sh-scene-share small { font-weight: 500; color: #047857; }
+#viewSite .site-head .sh-scene-share.on { border-style: solid; border-color: #a7f3d0; background: #ecfdf5; color: #047857; }

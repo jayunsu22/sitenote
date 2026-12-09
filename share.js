@@ -153,6 +153,15 @@
     var b64 = typeof btoa === 'function' ? btoa(bin) : Buffer.from(bin, 'binary').toString('base64');
     return b64.split('+').join('-').split('/').join('_').split('=').join('');
   }
+  /* 👥 현장사진 팀원 공유 (12/9 사장님: 체크하면 팀원에게 자동으로) — site.sceneShare = 공유 코드(켜짐) / '' (꺼짐).
+     사진은 현장사진 앱(songil /p)이 공유사진 표에 올리고, 팀원은 songil /t/<코드> 로 본다 (시공사진 보기 화면과 같은 것) */
+  var SCENE_VIEW_URL = 'https://songil.netlify.app/t/';
+  function sceneLink(site) {
+    var c = str(site && site.sceneShare);
+    if (!/^[A-Za-z0-9]{6,16}$/.test(c)) return '';
+    var t = titleLine(site);
+    return SCENE_VIEW_URL + c + '?n=' + base64Url(((t && t !== '(이름없음)' ? t : '') + ' 현장사진').trim().slice(0, 70));
+  }
   function workerLink(site) {
     var id = str(site && site.adminId);
     if (!id) return '';
@@ -389,6 +398,8 @@
     var sil = siliconeShareLine(site);
     if (sil) lines.push(sil);
     // 기사접속 링크는 맨 끝에, 위로 빈 줄 두 개 띄워 따로 보이게 (2026-10-22 사장님)
+    var sc = sceneLink(site);   // 체크해 둔 현장이면 팀원 공유·12시 안내 둘 다에 (사장님 12/9)
+    if (sc) lines.push('📷 현장사진(구역별): ' + sc);
     var wl = (keys || []).indexOf(WORKER_KEY) >= 0 ? workerLink(site) : '';
     return lines.join(ITEM_GAP) + (wl ? '\n\n\n🔗 기사접속: ' + wl : '');
   }
@@ -2946,6 +2957,7 @@
     filmOrderLog: filmOrderLog,
     filmOrderedBefore: filmOrderedBefore,
     WORKER_KEY: WORKER_KEY,
+    sceneLink: sceneLink,
     workerLink: workerLink,
     DEFAULT_TASK_RULES: DEFAULT_TASK_RULES,
     normalizeTaskRules: normalizeTaskRules,

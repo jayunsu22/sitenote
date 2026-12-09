@@ -2123,13 +2123,43 @@
     sp.className = 'sh-photo sh-scene';
     sp.textContent = '현장사진';
     sp.title = '시공 전 현장을 구역별로 찍습니다 — 견적서에도 그대로 쓰입니다';
-    sp.onclick = function () {
-      var url = 'https://songil.netlify.app/p?site=' + encodeURIComponent(s.id) + '&name=' + encodeURIComponent(Share.titleLine(Store.getSite(s.id) || s));
+    var openScene = function () {
+      var cur = Store.getSite(s.id) || s;
+      // 팀원 공유 체크 상태를 같이 넘긴다 — 켜져 있으면 그 앱이 찍은 사진을 바로 올린다 (꺼지면 0 → 올리기 멈춤)
+      var url = 'https://songil.netlify.app/p?site=' + encodeURIComponent(s.id) + '&name=' + encodeURIComponent(Share.titleLine(cur)) +
+        '&share=' + encodeURIComponent(cur.sceneShare || '0');
       var w = window.open(url, '_blank');
       if (!w) location.href = url;
     };
+    sp.onclick = openScene;
     sub.appendChild(sp);
     sub.appendChild(pb);   // 견적서 · 현장업무 · 현장사진 · 시공사진 순
+    /* 👥 현장사진 팀원 공유 체크 (12/9 사장님: 체크하면 팀원들에게 자동으로 공유) — 현장에 저장되는 체크.
+       켜면 공유 코드를 만들고 현장사진 앱을 열어 이미 찍은 사진부터 올린다. 링크는 팀원에게 공유·낮 12시 작업 안내에 자동으로 실린다 */
+    var sc = document.createElement('label'); sc.className = 'sh-scene-share' + (s.sceneShare ? ' on' : '');
+    var scb = document.createElement('input'); scb.type = 'checkbox'; scb.checked = !!s.sceneShare;
+    var sct = document.createElement('span');
+    var paintSc = function () {
+      var cur = Store.getSite(s.id) || s;
+      sc.classList.toggle('on', !!cur.sceneShare);
+      sct.innerHTML = cur.sceneShare ? '<b>현장사진 팀원 공유 중</b> <small>— 팀원 안내에 사진 링크가 같이 갑니다</small>' : '현장사진 팀원에게 자동 공유';
+    };
+    scb.onchange = function () {
+      var cur = Store.getSite(s.id) || s;
+      if (scb.checked) {
+        var code = cur.sceneCode || PhotoCode();
+        Store.updateSite(s.id, { sceneShare: code, sceneCode: code });
+        paintSc();
+        toast('👥 현장사진을 팀원에게 공유합니다 — 사진 앱에서 올리는 중');
+        openScene();
+      } else {
+        Store.updateSite(s.id, { sceneShare: '' });
+        paintSc();
+        toast('현장사진 공유를 껐습니다 — 팀원 안내에서 사진 링크가 빠집니다');
+      }
+    };
+    sc.appendChild(scb); sc.appendChild(sct); paintSc();
+    sub.appendChild(sc);
     // 거래처명을 누르면 그 업체 탭이 열린 거래처 화면으로 (같은 업체의 다른 현장을 바로 본다)
     if (client) {
       var cb = document.createElement('button'); cb.type = 'button'; cb.className = 'sh-client';
@@ -3928,6 +3958,7 @@
      팀원 공유 문구(고객·발주처 번호는 빼고) + 📍 주소. 번호는 설정 › 팀원 연락처(people). 사장님 폰(SMS Gateway)으로 —
      필름 📨 바로 주문과 같은 길(n8n 카톡_버튼 film-order sendTo). 지시에 '문자·보내' 가 있으면 묻지 않고 바로 */
   function workerInfoText(s) { return Share.workerInfoText(s); }
+  function PhotoCode() { var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = ''; for (var i = 0; i < 10; i++) o += a[Math.floor(Math.random() * a.length)]; return o; }
   function workerPhone(name) { var p = (state.settings.people || {})[name]; return Share.phoneDigits((p && p.phone) || ''); }
   // 받는 사람 번호: 팀원 연락처 → 없으면 업체 연락처(거래처 담당자·현장 발주처 담당자, '지인인테리어 김사장') (11/4)
   function anyPhone(name) {
