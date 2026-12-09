@@ -381,7 +381,7 @@ test('dateRegions: 날짜별로, 같은 동네는 한 번만', () => {
   const c = rgSite({ id: 'c', name: '부평구 삼산동 101동', days: [{ date: '2026-10-05', staff: [] }] });
   const d = rgSite({ id: 'd', name: '룩스디자인', days: [{ date: '2026-10-05', staff: [] }] });
   assert.deepStrictEqual(Share.dateRegions([a, b, c, d]), {
-    '2026-10-05': ['당하동', '삼산동'],
+    '2026-10-05': ['당하동', '삼산동', '룩스디자인'],   // 지역 없는 현장은 현장명 (12/9)
     '2026-10-06': ['당하동']
   });
 });

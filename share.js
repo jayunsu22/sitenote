@@ -523,7 +523,8 @@
   function dateRegions(sites) {
     var out = {}, seen = {};
     (sites || []).forEach(function (s) {
-      var r = regionOf(s);
+      // 지역을 못 뽑는 현장(상호만 적은 '룩스디자인' 등)은 현장명 앞부분으로 — 숫자만 뜨면 어느 현장인지 모른다 (12/9 사장님)
+      var r = regionOf(s) || str(s && s.name).trim().split(/\s+/)[0].slice(0, 6);
       if (!r) return;
       // 현장 날짜 + AS 날짜. AS 도 그 현장 동네로 가는 일이다
       daysOf(s).map(function (d) { return str(d.date); })
