@@ -1367,6 +1367,11 @@
     bx.textContent = '📦 AS 박스 찾기';
     bx.onclick = function () { openBoxFinder(''); };
     row.appendChild(bx);
+    // 💸 페이 보내기 (12/10 사장님: 일 끝나고 계좌이체가 번거롭다)
+    var pb = document.createElement('button'); pb.type = 'button'; pb.className = 'schcal-toggle';
+    pb.textContent = '💸 페이 보내기';
+    pb.onclick = function () { openPaySheet(Share.todayIso()); };
+    row.appendChild(pb);
     box.appendChild(row);
     return box;
   }
@@ -5927,6 +5932,78 @@
       paintBoxes(siteId);
     });
   }
+  /* 💸 페이 보내기 (2026-12-10) — 그날 일한 사람마다 [토스로 보내기](계좌·금액 채워서 토스 열기) · [계좌 복사] · [보냄] 표시.
+     돈이 저절로 나가지는 않는다 — 토스에서 사장님이 확인을 눌러야 보내진다 */
+  function payDayLabel(iso) {
+    var d = new Date(iso + 'T00:00:00');
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' (' + '일월화수목금토'[d.getDay()] + ')' + (iso === Share.todayIso() ? ' 오늘' : '');
+  }
+  function payShiftDay(iso, n) {
+    var d = new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5);
+    return d.toISOString().slice(0, 10);
+  }
+  function openPaySheet(iso) {
+    $('taskSheetTitle').textContent = '💸 페이 보내기';
+    var body = $('taskBody'); body.innerHTML = '';
+    var nav = el2('div', 'pay-nav');
+    var prev = el2('button', 'pay-navbtn', '‹'); prev.type = 'button';
+    var next = el2('button', 'pay-navbtn', '›'); next.type = 'button';
+    nav.appendChild(prev); nav.appendChild(el2('b', 'pay-day', payDayLabel(iso))); nav.appendChild(next);
+    prev.onclick = function () { openPaySheet(payShiftDay(iso, -1)); };
+    next.onclick = function () { openPaySheet(payShiftDay(iso, 1)); };
+    body.appendChild(nav);
+    var list = Share.payListOn(Store.state.sites, state.settings.people, iso);
+    var sent = (state.settings.paySent || {})[iso] || {};
+    var total = 0, done = 0, doneWon = 0;
+    list.forEach(function (r) { total += r.pay; if (sent[r.name]) { done++; doneWon += r.pay; } });
+    body.appendChild(el2('div', 'pay-sum', list.length
+      ? list.length + '명 · ' + total + '만원' + (done ? ' — 보냄 ' + done + '명 (' + doneWon + '만)' : '') + (done === list.length ? ' ✅' : '')
+      : '이날 일한 사람이 없어요'));
+    list.forEach(function (r) {
+      var isSent = !!sent[r.name];
+      var row = el2('div', 'pay-row' + (isSent ? ' sent' : ''));
+      var top = el2('div', 'pay-top');
+      var nm = el2('button', 'pay-name', r.name + ' ›'); nm.type = 'button';
+      nm.title = '기사 정보 (계좌·페이)';
+      nm.onclick = function () { $('taskSheet').hidden = true; openPersonSheet(r.name); };
+      top.appendChild(nm);
+      top.appendChild(el2('b', 'pay-amt', r.pay ? r.pay + '만원' : '페이 미정'));
+      row.appendChild(top);
+      row.appendChild(el2('div', 'pay-sites', r.sites.join(' · ')));
+      var acts = el2('div', 'pay-acts');
+      var won = r.pay * 10000;
+      var acc = String(r.account || '').replace(/\D/g, '');
+      if (!acc || !r.bank) {
+        var fix = el2('button', 'pay-fix', '계좌 ' + (acc ? '은행' : '번호') + ' 없음 — 적으러 가기'); fix.type = 'button';
+        fix.onclick = nm.onclick;
+        acts.appendChild(fix);
+      } else {
+        var t = el2('button', 'pay-toss', '토스로 보내기'); t.type = 'button';
+        t.onclick = function () {
+          // 토스가 계좌를 못 채우는 경우에 대비해 복사도 같이 해 둔다
+          try { if (navigator.clipboard) navigator.clipboard.writeText(Share.payCopyText(r)); } catch (e) { /* 복사 못 해도 토스는 연다 */ }
+          location.href = Share.tossSendHref(r.bank, acc, won);
+        };
+        var c = el2('button', 'pay-copy', '계좌 복사'); c.type = 'button';
+        c.onclick = function () { copyText(Share.payCopyText(r), '복사했어요 — 토스·은행 앱을 열면 계좌가 떠요'); };
+        acts.appendChild(t); acts.appendChild(c);
+      }
+      var mk = el2('button', 'pay-mark' + (isSent ? ' on' : ''), isSent ? '✓ 보냄' : '보냄 표시'); mk.type = 'button';
+      mk.onclick = function () {
+        var all = Object.assign({}, state.settings.paySent || {});
+        var day = Object.assign({}, all[iso] || {});
+        if (day[r.name]) delete day[r.name]; else day[r.name] = 1;
+        if (Object.keys(day).length) all[iso] = day; else delete all[iso];
+        Store.setSettings({ paySent: all });
+        openPaySheet(iso);
+      };
+      acts.appendChild(mk);
+      row.appendChild(acts);
+      body.appendChild(row);
+    });
+    body.appendChild(el2('p', 'hint pay-hint', '토스로 보내기 → 토스에서 받는 사람·금액 확인 후 보내기. 토스가 계좌를 못 채우면 그대로 붙여넣기 하세요 (같이 복사해 둬요). 보내고 돌아와서 [보냄 표시].'));
+    $('taskSheet').hidden = false;
+  }
   // 📦 AS 박스 찾기 — 모든 현장 박스에서 번호로 (다 쓴 것 빼고)
   function openBoxFinder(q) {
     $('taskSheetTitle').textContent = '📦 AS 박스 찾기';
@@ -7453,6 +7530,8 @@
     { key: 'car', label: '차량번호', ph: '12가3456' },
     { key: 'career', label: '경력', ph: '예: 3년 · 샤시 전문' },
     { key: 'pay', label: '페이 (일당, 만원)', ph: '', sel: true },
+    { key: 'bank', label: '은행 (💸 페이 보내기)', ph: '', bank: true },
+    { key: 'account', label: '계좌번호', ph: '숫자만 (예: 123456789012)', mode: 'numeric' },
     { key: 'home', label: '사는곳', ph: '예: 부천 중동' },
     { key: 'memo', label: '메모', ph: '', area: true }
   ];
@@ -7547,6 +7626,9 @@
     var fieldHtml = function (f) {
       var ctl = f.sel
         ? '<select class="pf-sel" data-pf="' + f.key + '">' + payOptions(p[f.key]) + '</select>'
+        : f.bank
+        ? '<select class="pf-sel" data-pf="' + f.key + '"><option value="">고르기</option>' + Share.BANKS.concat(p.bank && Share.BANKS.indexOf(p.bank) < 0 ? [p.bank] : []).map(function (b) {
+            return '<option' + (p.bank === b ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select>'
         : f.area
         ? '<textarea data-pf="' + f.key + '" rows="3" placeholder="' + esc(f.ph) + '">' + esc(p[f.key]) + '</textarea>'
         : '<input type="text" data-pf="' + f.key + '"' + (f.mode ? ' inputmode="' + f.mode + '"' : '') + ' autocomplete="off" placeholder="' + esc(f.ph) + '" value="' + esc(p[f.key]) + '">';

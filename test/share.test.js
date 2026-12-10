@@ -1086,9 +1086,9 @@ console.log('기사 정보 (경력·페이·사는곳·메모)');
 const 풀명부 = { '서영호': { phone: '010-1111-2222', car: '12가3456', career: '샤시 전문 10년', pay: '일 28만 비밀페이', home: '부천 중동 비밀동네', memo: '지각 잦음 비밀메모' } };   // pay 는 예전처럼 글자로 적힌 값 — 숫자만 읽힌다
 test('personOf: 칸을 모두 돌려주고 없는 칸은 빈 문자열', () => {
   assert.deepStrictEqual(Share.personOf(풀명부, '서영호'),
-    { name: '서영호', phone: '010-1111-2222', car: '12가3456', career: '샤시 전문 10년', pay: '28', home: '부천 중동 비밀동네', memo: '지각 잦음 비밀메모', grade: '', photo: '' });
+    { name: '서영호', phone: '010-1111-2222', car: '12가3456', career: '샤시 전문 10년', pay: '28', home: '부천 중동 비밀동네', memo: '지각 잦음 비밀메모', grade: '', photo: '', bank: '', account: '' });
   assert.deepStrictEqual(Share.personOf({}, '없는사람'),
-    { name: '없는사람', phone: '', car: '', career: '', pay: '', home: '', memo: '', grade: '', photo: '' });
+    { name: '없는사람', phone: '', car: '', career: '', pay: '', home: '', memo: '', grade: '', photo: '', bank: '', account: '' });
 });
 test('mergePerson: 일부 칸만 바꿔도 나머지는 그대로, 원본은 안 바뀐다', () => {
   const 다음 = Share.mergePerson(풀명부, '서영호', { phone: '010-9999-0000' });
@@ -1099,7 +1099,7 @@ test('mergePerson: 일부 칸만 바꿔도 나머지는 그대로, 원본은 안
 });
 test('mergePerson: 앞뒤 공백을 지우고, 모르는 칸은 무시하며, 새 이름도 만든다', () => {
   const 다음 = Share.mergePerson({}, '염문철', { career: '  3년  ', 이상한칸: 'x', phone: '010-3333-4444' });
-  assert.deepStrictEqual(다음['염문철'], { phone: '010-3333-4444', car: '', career: '3년', pay: '', home: '', memo: '', grade: '', photo: '' });
+  assert.deepStrictEqual(다음['염문철'], { phone: '010-3333-4444', car: '', career: '3년', pay: '', home: '', memo: '', grade: '', photo: '', bank: '', account: '' });
 });
 test('mergePerson: 모든 칸이 비면 그 이름을 지운다 (사진 id 포함)', () => {
   const 시작 = { '염문철': { phone: '010', car: '', career: '', pay: '', home: '', memo: '' }, '서영호': { phone: '1' } };

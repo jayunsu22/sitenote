@@ -1068,7 +1068,7 @@
   }
   // 기사 정보 칸: 전화·차량은 카톡 문구에 쓰이고, 경력·페이·사는곳·메모는 사장님이 보는 용도라 문구에는 절대 안 나간다
   // photo 는 사진 자체가 아니라 사진 한 장의 id (사진은 다른 사진들과 같은 곳에 저장된다, 2026-10-16)
-  var PERSON_KEYS = ['phone', 'car', 'career', 'pay', 'home', 'memo', 'grade', 'photo'];
+  var PERSON_KEYS = ['phone', 'car', 'career', 'pay', 'home', 'memo', 'grade', 'photo', 'bank', 'account'];   // 은행·계좌 = 💸 페이 보내기 (12/10)
   // 페이(일당) — 8~30 만원, 숫자만 쓴다. '일 28만 식대포함' 처럼 적어둔 예전 값은 숫자만 남긴다 (2026-10-16)
   var PAY_MIN = 8, PAY_MAX = 30;
   function payOf(v) {
@@ -2380,6 +2380,52 @@
       return { name: n, pay: pay, days: dn, goal: goal, value: value, items: w.items, state: st, owner: owner };
     }).sort(function (a, b) { return b.value - a.value; });
   }
+  /* ---------- 💸 페이 보내기 (2026-12-10 사장님: 일 끝나고 계좌이체가 번거롭다, 토스 씀) ----------
+     그날 일한 사람(현장 날짜 + AS 날짜, 사장님 본인 빼고)을 한 번씩 — 두 현장을 돌아도 하루 일당 한 번.
+     돌려주는 값 [{ name, pay(만), bank, account, sites:[현장 이름] }] */
+  var BANKS = ['국민은행', '신한은행', '우리은행', '하나은행', '농협은행', '지역농협', '기업은행', '카카오뱅크', '토스뱅크', '케이뱅크',
+    '새마을금고', '우체국', '신협', '수협은행', 'SC제일은행', '부산은행', 'iM뱅크', '경남은행', '광주은행', '전북은행', '제주은행', '씨티은행'];
+  function payListOn(sites, people, iso) {
+    var by = {}, order = [];
+    var add = function (n, site) {
+      n = str(n); if (!n || isOwnerName(n)) return;
+      var k = normName(n);
+      if (!by[k]) {
+        var p = personOf(people, n);
+        by[k] = { name: n, pay: parseInt(p.pay, 10) || 0, bank: p.bank, account: p.account, sites: [] };
+        order.push(k);
+      }
+      var t = titleLine(site);
+      if (t && by[k].sites.indexOf(t) === -1) by[k].sites.push(t);
+    };
+    (sites || []).forEach(function (s) {
+      daysOf(s).forEach(function (d) { if (str(d.date) === iso) staffOf(d).forEach(function (n) { add(n, s); }); });
+      servicesOf(s).forEach(function (v) { if (str(v.date) === iso) staffOf(v).forEach(function (n) { add(n, s); }); });
+    });
+    return order.map(function (k) { return by[k]; });
+  }
+  // 토스 보내기 링크 — 받는 계좌·금액을 채워서 토스 앱을 연다 (토스가 공개한 기능이 아니라 바뀌면 안 될 수 있다 → 계좌 복사가 대신)
+  function tossSendHref(bank, account, won) {
+    var acc = str(account).replace(/\D/g, '');
+    if (!acc) return '';
+    return 'supertoss://send?' + (won > 0 ? 'amount=' + Math.round(won) + '&' : '') + 'bank=' + encodeURIComponent(str(bank)) + '&accountNo=' + acc + '&origin=qr';
+  }
+  // 계좌 복사 문구 — '국민은행 123456789 안병군 250,000원' (은행 앱이 복사한 계좌를 알아서 띄운다)
+  function payCopyText(r) {
+    var won = (r.pay || 0) * 10000;
+    return [str(r.bank), str(r.account).replace(/[^\d-]/g, ''), str(r.name), won ? won.toLocaleString('ko-KR') + '원' : ''].filter(Boolean).join(' ');
+  }
+  // 보낸 표시 { 'YYYY-MM-DD': { 이름: 1 } } — 90일 지난 건 버린다
+  function normalizePaySent(v, today) {
+    var out = {}, src = (v && typeof v === 'object') ? v : {};
+    var cut = isIsoDate(today) ? new Date(Date.parse(today + 'T00:00:00Z') - 90 * 864e5).toISOString().slice(0, 10) : '';
+    Object.keys(src).forEach(function (d) {
+      if (!isIsoDate(d) || (cut && d < cut)) return;
+      var m = {}; Object.keys(src[d] || {}).forEach(function (n) { if (str(n) && src[d][n]) m[str(n)] = 1; });
+      if (Object.keys(m).length) out[d] = m;
+    });
+    return out;
+  }
   // 넣은 사람 일당 합계 (같은 사람이 이틀 나오면 두 번)
   // 사장님(김정헌)이 직접 일한 날은 페이로 세지 않는다 (11/13 A안) — 사장님 몫은 이득이다
   function isOwnerName(n) { return OWNER_NAMES.indexOf(str(n)) !== -1; }
@@ -3100,6 +3146,7 @@
     holidayName: holidayName,
     isRedDay: isRedDay,
     personOf: personOf,
+    BANKS: BANKS, payListOn: payListOn, tossSendHref: tossSendHref, payCopyText: payCopyText, normalizePaySent: normalizePaySent,
     payOf: payOf,
     PAY_MIN: PAY_MIN,
     PAY_MAX: PAY_MAX,
