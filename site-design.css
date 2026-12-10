@@ -134,7 +134,8 @@
 #viewSite .chk-again { min-height: 36px; padding: 0; border: 0; background: none; color: var(--primary-dark); font-size: 14px; font-weight: 600; }
 
 /* 아래 고정 — 저장만 파랑 */
-#viewSite .copy-bar { gap: 8px; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); }
+#viewSite .copy-bar { gap: 8px; padding: 8px 16px 10px; }
+#viewSite .copy-more { gap: 8px; }
 #viewSite .copy-pick { margin-bottom: 0; gap: 0; }
 #viewSite .copy-pick > span { font-size: 14px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 #viewSite .copy-pick > span.none { color: var(--muted); }

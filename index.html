@@ -8,8 +8,8 @@
   <title>거래처관리</title>
   <!-- 사장님 전용 화면 — 관리자 암호(관리자 앱과 같은 암호, 한 번 열면 같이 열림) -->
   <script src="pin-lock.js?v=20261008a" data-key="adminUnlocked"></script>
-  <link rel="stylesheet" href="style.css?v=20261209b">
-  <link rel="stylesheet" href="site-design.css?v=20261209c">
+  <link rel="stylesheet" href="style.css?v=20261210a">
+  <link rel="stylesheet" href="site-design.css?v=20261210a">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 
   <!-- 홈화면 추가(PWA) -->
@@ -136,6 +136,9 @@
       <!-- 입력은 칸마다 즉시 자동저장되지만, 눌러서 확인할 수 있는 저장 버튼을 따로 둔다.
            (누르면 키보드를 내리고, 백업 대기분을 기다리지 않고 바로 보낸 뒤 결과를 알려준다) -->
       <button id="btnSaveSite" class="btn-save">저장</button>
+    </div>
+    <!-- 저장 아래는 고정하지 않고 화면을 내리면 나온다 (12/10 사장님: 고정바가 커서 항목이 조금밖에 안 보임) -->
+    <div class="copy-more">
       <!-- ⏰ 업체에 자동 질문 (2026-12-01 사장님): 낮 12시(또는 지금 바로) 업체 카톡방·없으면 문자로 질문폼 링크 -->
       <div class="ask-auto-row"><button id="btnAskAuto" class="btn-ask-auto" type="button" hidden>⏰ 낮 12시 자동 질문</button>
       <button id="btnAskDate" class="btn-ask-auto date" type="button" hidden><i>📅</i><small>날짜 골라</small></button>
