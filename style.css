@@ -2181,3 +2181,12 @@ body.ps-open { overflow: hidden; }
 .qm-foot small { font-size: 12px; color: var(--muted); font-weight: 700; }
 .qm-save { padding: 8px 16px; border: 0; border-radius: 8px; background: #1d4ed8; color: #fff; font-weight: 800; font-size: 14px; min-height: 36px; }
 .qm-save:disabled { background: #cbd5e1; color: #fff; }
+/* ⏰ 공지 예약 (12/11) */
+.nt-rsv.on { border-color: #f97316; color: #9a3412; background: #fff7ed; }
+.nt-rbox { margin-top: 8px; padding: 10px; border: 1.5px dashed #fdba74; border-radius: 14px; background: #fffbf5; }
+.nt-tpl button.on { border-color: #f97316; background: #fff7ed; color: #9a3412; }
+.nt-dt { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px; border: 1.5px solid #cbd5e1; border-radius: 12px; font-size: 16px; background: #fff; }
+.nt-rgo { background: #ea580c; margin-top: 10px; }
+.nt-wait { border-color: #fdba74; background: #fff7ed; }
+.nt-wait div { white-space: pre-wrap; }
+.nt-cancel { margin-top: 6px; padding: 6px 12px; border: 1.5px solid #fca5a5; border-radius: 99px; background: #fff; color: #b91c1c; font-size: 13px; font-weight: 800; }

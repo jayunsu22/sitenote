@@ -6025,6 +6025,13 @@
     ['🔑 출입 비번', '출입 안내: 공동현관 비번 ']
   ];
   var noticeDraft = { siteId: '', text: '', off: {} };
+  var NOTICE_URL = 'https://primary-production-a6fa.up.railway.app/webhook/notice-schedule';
+  function noticeApi(body) {
+    var key = '';
+    try { key = localStorage.getItem('ownerKey') || ''; } catch (e) { /* 저장소 막힘 */ }
+    return fetch(NOTICE_URL, { method: 'POST', headers: { 'content-type': 'application/json', 'x-owner-key': key }, body: JSON.stringify(body) })
+      .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); });
+  }
   function openNoticeSheet(siteId, key, result) {
     var s = Store.getSite(siteId); if (!s) return;
     if (noticeDraft.siteId !== siteId) noticeDraft = { siteId: siteId, text: '', off: {} };
@@ -6086,7 +6093,7 @@
       send.disabled = !targets.length || !noticeDraft.text.trim();
     };
     paintSend();
-    ta.oninput = function () { noticeDraft.text = ta.value; pv.textContent = Share.noticeText(s, ta.value) || '[' + Share.titleLine(s) + ' 공지]\n…'; paintSend(); };
+    ta.oninput = function () { noticeDraft.text = ta.value; pv.textContent = Share.noticeText(s, ta.value) || '[' + Share.titleLine(s) + ' 공지]\n…'; paintSend(); paintRsv(); };
     send.onclick = function () {
       var text = Share.noticeText(s, noticeDraft.text);
       if (!text || !targets.length) return;
@@ -6103,12 +6110,95 @@
       });
     };
     body.appendChild(send);
+    // ⏰ 예약해서 보내기 (2026-12-11 사장님) — n8n 공지_예약 이 정한 시각에 사장님 폰 문자로 한 명씩 (폰이 꺼져 있으면 늦게 나감)
+    var rsvBtn = el2('button', 'nt-alt nt-rsv' + (noticeDraft.rsvOpen ? ' on' : ''), '⏰ 예약해서 보내기'); rsvBtn.type = 'button';
+    body.appendChild(rsvBtn);
+    var rbox = el2('div', 'nt-rbox'); rbox.hidden = !noticeDraft.rsvOpen;
+    var chips = el2('div', 'nt-tpl');
+    Share.noticeAtChoices(Date.now()).forEach(function (c) {
+      var b = el2('button', noticeDraft.at === c.at ? 'on' : '', c.label); b.type = 'button';
+      b.onclick = function () { noticeDraft.at = c.at; openNoticeSheet(siteId, sc.key); };
+      chips.appendChild(b);
+    });
+    rbox.appendChild(chips);
+    var dt = document.createElement('input'); dt.type = 'datetime-local'; dt.className = 'nt-dt';
+    if (noticeDraft.at) dt.value = Share.localInputValue(noticeDraft.at);
+    dt.onchange = function () { var v = new Date(dt.value).getTime(); noticeDraft.at = isFinite(v) ? v : 0; paintRsv(); };
+    rbox.appendChild(dt);
+    var rgo = el2('button', 'nt-send nt-rgo'); rgo.type = 'button';
+    rbox.appendChild(rgo);
+    body.appendChild(rbox);
+    rsvBtn.onclick = function () {
+      noticeDraft.rsvOpen = !noticeDraft.rsvOpen;
+      if (noticeDraft.rsvOpen && !noticeDraft.at) noticeDraft.at = Share.noticeAtChoices(Date.now()).filter(function (c) { return /내일 아침 7/.test(c.label); })[0].at;
+      openNoticeSheet(siteId, sc.key);
+    };
+    function paintRsv() {
+      var ok = noticeDraft.at > Date.now() + 60e3;
+      rgo.innerHTML = '⏰ ' + (ok ? Share.noticeAtLabel(noticeDraft.at, Date.now()) + '에 ' : '') + targets.length + '명에게 예약' +
+        '<small>' + (ok ? '그 시각에 사장님 폰 문자로 한 명씩 · 폰이 꺼져 있으면 늦게 나가요' : '보낼 시각을 골라 주세요 (지금보다 뒤)') + '</small>';
+      rgo.disabled = !ok || !targets.length || !noticeDraft.text.trim();
+    }
+    paintRsv();
+    rgo.onclick = function () {
+      var text = Share.noticeText(s, noticeDraft.text), at = noticeDraft.at;
+      if (!text || !targets.length || !(at > Date.now() + 60e3)) return;
+      if (!ownerKeyOn()) { toast('이 기기는 사장님 열쇠가 없어 예약할 수 없어요'); return; }
+      if (!window.confirm(Share.noticeAtLabel(at, Date.now()) + '에 ' + targets.length + '명에게 보낼까요?\n\n' + text)) return;
+      rgo.disabled = true; rgo.textContent = '⏰ 예약하는 중…';
+      noticeApi({ action: 'add', siteId: siteId, title: Share.titleLine(s), text: text, at: at, scope: sc.label, to: targets })
+        .then(function (d) {
+          if (!d.ok) throw new Error(d.error || '예약 못 함');
+          targets.forEach(function (t) { smsReplyWatch(t.phone, t.name, siteId, Share.titleLine(s), (state.settings.team || []).indexOf(t.name) === -1, []); });
+          noticeDraft.text = ''; noticeDraft.off = {}; noticeDraft.rsvOpen = false; noticeDraft.at = 0;
+          toast('⏰ ' + Share.noticeAtLabel(at, Date.now()) + '에 보내도록 예약했어요');
+          openNoticeSheet(siteId, sc.key);
+        })
+        .catch(function (e) { toast('⏰ 예약 못 했어요 — ' + String(e.message || e).slice(0, 60)); paintRsv(); });
+    };
     var grp = el2('button', 'nt-alt', '💬 문자앱에서 단체로 열기 (내가 직접 보내기)'); grp.type = 'button';
     grp.onclick = function () {
       if (!targets.length) { toast('받을 사람이 없어요'); return; }
       location.href = Share.smsGroupHref(targets.map(function (t) { return t.phone; }), Share.noticeText(s, noticeDraft.text), Share.isIosUA(navigator.userAgent));
     };
     body.appendChild(grp);
+    // ⏰ 예약된 공지 — n8n 에서 가져와 그린다 (기다림: [취소] / 보냄: 결과, 앱 보낸 기록에도 한 번 적는다)
+    var rlist = el2('div', 'nt-rlist');
+    body.appendChild(rlist);
+    if (ownerKeyOn()) noticeApi({ action: 'list', siteId: siteId }).then(function (d) {
+      if (!document.body.contains(rlist) || !d || !d.ok) return;
+      var items = (d.items || []).filter(function (x) { return x.state !== 'cancel'; });
+      var cur = Store.getSite(siteId), nlog = ((cur && cur.noticeLog) || []).slice(), added = false;
+      items.forEach(function (x) {
+        if (x.state === 'done' && !nlog.some(function (l) { return l.rid === x.id; })) {
+          nlog.push({ at: x.doneAt || x.at, scope: x.scope + ' ⏰', n: x.res.length, ok: x.res.filter(function (r) { return r.ok; }).length, text: String(x.text).replace(/^\[[^\]]*공지\]\n/, ''), rid: x.id });
+          added = true;
+        }
+      });
+      if (added) Store.updateSite(siteId, { noticeLog: nlog.sort(function (a, b) { return a.at - b.at; }).slice(-20) });
+      var wait = items.filter(function (x) { return x.state === 'wait' || x.state === 'sending'; });
+      if (!wait.length) return;
+      rlist.appendChild(el2('div', 'nt-lbl', '⏰ 예약된 공지'));
+      wait.forEach(function (x) {
+        var it = el2('div', 'nt-log nt-wait');
+        var head = el2('b', '', Share.noticeAtLabel(x.at, Date.now()) + ' · ' + x.scope + ' ' + x.names.length + '명' + (x.state === 'sending' ? ' · 보내는 중' : ''));
+        it.appendChild(head);
+        it.appendChild(el2('div', '', String(x.text).replace(/^\[[^\]]*공지\]\n/, '')));
+        if (x.state === 'wait') {
+          var cx = el2('button', 'nt-cancel', '예약 취소'); cx.type = 'button';
+          cx.onclick = function () {
+            if (!window.confirm(Share.noticeAtLabel(x.at, Date.now()) + ' 예약을 취소할까요?')) return;
+            cx.disabled = true;
+            noticeApi({ action: 'cancel', id: x.id }).then(function (r) {
+              toast(r.ok ? '예약을 취소했어요' : '취소 못 했어요 — ' + (r.error || ''));
+              openNoticeSheet(siteId, sc.key);
+            }).catch(function () { toast('취소 못 했어요 — 인터넷을 확인해 주세요'); cx.disabled = false; });
+          };
+          it.appendChild(cx);
+        }
+        rlist.appendChild(it);
+      });
+    }).catch(function () { /* 예약 목록만 안 보임 */ });
     var log = (s.noticeLog || []).slice().reverse();
     if (log.length) {
       lab('이 현장에 보낸 공지');

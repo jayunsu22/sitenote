@@ -2400,6 +2400,31 @@
     var b = str(body);
     return b ? '[' + titleLine(site) + ' 공지]\n' + b : '';
   }
+  /* ⏰ 공지 예약 (2026-12-11 사장님) — 빠른 시각 고르기와 시각 글. now = 그 기기 시각(ms) */
+  function noticeAtChoices(now) {
+    var d = new Date(now), out = [];
+    var at = function (dayAdd, h, m) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + dayAdd, h, m || 0, 0, 0); return x.getTime(); };
+    var hour = new Date(Math.ceil((now + 3600e3) / 600e3) * 600e3);
+    out.push({ label: '1시간 뒤', at: hour.getTime() });
+    if (d.getHours() < 17 || (d.getHours() === 17 && d.getMinutes() < 30)) out.push({ label: '오늘 저녁 6시', at: at(0, 18) });
+    out.push({ label: '내일 아침 7시', at: at(1, 7) });
+    out.push({ label: '내일 아침 8시', at: at(1, 8) });
+    return out;
+  }
+  function noticeAtLabel(ms, now) {
+    var d = new Date(ms), n = new Date(now);
+    var day = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5);
+    var hm = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+    if (day === 0) return '오늘 ' + hm;
+    if (day === 1) return '내일 ' + hm;
+    if (day === -1) return '어제 ' + hm;
+    return (d.getMonth() + 1) + '/' + d.getDate() + '(' + '일월화수목금토'[d.getDay()] + ') ' + hm;
+  }
+  // datetime-local 칸 값 ↔ ms (그 기기 시각)
+  function localInputValue(ms) {
+    var d = new Date(ms), p = function (v) { return String(v).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
   // 문자앱 단체로 열기 — 안드로이드 sms:번호,번호?body= / 아이폰 sms:/open?addresses=번호,번호&body=
   function smsGroupHref(phones, body, ios) {
     var nums = (phones || []).map(phoneDigits).filter(Boolean);
@@ -3174,7 +3199,7 @@
     holidayName: holidayName,
     isRedDay: isRedDay,
     personOf: personOf,
-    noticeScopes: noticeScopes, noticeText: noticeText, smsGroupHref: smsGroupHref,
+    noticeScopes: noticeScopes, noticeText: noticeText, smsGroupHref: smsGroupHref, noticeAtChoices: noticeAtChoices, noticeAtLabel: noticeAtLabel, localInputValue: localInputValue,
     BANKS: BANKS, payListOn: payListOn, tossSendHref: tossSendHref, payCopyText: payCopyText, normalizePaySent: normalizePaySent,
     payOf: payOf,
     PAY_MIN: PAY_MIN,
