@@ -2380,6 +2380,33 @@
       return { name: n, pay: pay, days: dn, goal: goal, value: value, items: w.items, state: st, owner: owner };
     }).sort(function (a, b) { return b.value - a.value; });
   }
+  /* ---------- 📢 공지 문자 (2026-12-11 사장님: 공지가 생기면 단체로) ----------
+     받는 사람 묶음: 전체(현장 기간 동안 일하는 모두) + 일차별. 사장님 본인은 뺀다, 같은 사람은 한 번
+     → [{ key: 'all' | 일차 번호, label, sub, names }] (사람 없는 날은 뺀다) */
+  function noticeScopes(site) {
+    var uniq = function (arr) { var seen = {}, out = []; arr.forEach(function (n) { n = str(n); var k = normName(n); if (n && !isOwnerName(n) && !seen[k]) { seen[k] = 1; out.push(n); } }); return out; };
+    var days = daysOf(site), all = [], out = [];
+    days.forEach(function (d, i) {
+      var names = uniq(staffOf(d));
+      all = all.concat(names);
+      if (names.length) out.push({ key: i, label: (i + 1) + '일차 ' + (dayLabel(str(d.date)) || ''), names: names });
+    });
+    all = uniq(all);
+    if (all.length) out.unshift({ key: 'all', label: '전체 ' + days.length + '일', names: all });
+    return out;
+  }
+  // 받는 사람이 보는 글 — 맨 앞에 [현장명 공지]
+  function noticeText(site, body) {
+    var b = str(body);
+    return b ? '[' + titleLine(site) + ' 공지]\n' + b : '';
+  }
+  // 문자앱 단체로 열기 — 안드로이드 sms:번호,번호?body= / 아이폰 sms:/open?addresses=번호,번호&body=
+  function smsGroupHref(phones, body, ios) {
+    var nums = (phones || []).map(phoneDigits).filter(Boolean);
+    if (!nums.length) return '';
+    var b = body ? encodeURIComponent(str(body)) : '';
+    return ios ? 'sms:/open?addresses=' + nums.join(',') + (b ? '&body=' + b : '') : 'sms:' + nums.join(',') + (b ? '?body=' + b : '');
+  }
   /* ---------- 💸 페이 보내기 (2026-12-10 사장님: 일 끝나고 계좌이체가 번거롭다, 토스 씀) ----------
      그날 일한 사람(현장 날짜 + AS 날짜, 사장님 본인 빼고)을 한 번씩 — 두 현장을 돌아도 하루 일당 한 번.
      돌려주는 값 [{ name, pay(만), bank, account, sites:[현장 이름] }] */
@@ -3146,6 +3173,7 @@
     holidayName: holidayName,
     isRedDay: isRedDay,
     personOf: personOf,
+    noticeScopes: noticeScopes, noticeText: noticeText, smsGroupHref: smsGroupHref,
     BANKS: BANKS, payListOn: payListOn, tossSendHref: tossSendHref, payCopyText: payCopyText, normalizePaySent: normalizePaySent,
     payOf: payOf,
     PAY_MIN: PAY_MIN,

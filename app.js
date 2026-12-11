@@ -2764,6 +2764,12 @@
       rm.onclick = function (e) { e.stopPropagation(); opts.onDelToggle(); };
       container.appendChild(rm);
     }
+    // 📢 이날 문자 (12/11 사장님) — 그날 일하는 사람에게 공지
+    if (opts && opts.onNotice && (names || []).length) {
+      var nb = document.createElement('button'); nb.type = 'button'; nb.className = 'chip notice-sms'; nb.textContent = '📢 이날 문자';
+      nb.onclick = function (e) { e.stopPropagation(); opts.onNotice(); };
+      container.appendChild(nb);
+    }
     // 🚗 차량번호 복사 (12/11 사장님: 날짜별로 관리실 차량 등록) — 그날 사람들 차량번호만, 한 줄에 하나
     if (opts && opts.carCopy && (names || []).length) {
       var cc = document.createElement('button'); cc.type = 'button'; cc.className = 'chip car-copy'; cc.textContent = '🚗 차량번호 복사';
@@ -3034,6 +3040,16 @@
     box.innerHTML = '';
     var rerender = function () { renderDaysSection(box, siteId); };
     box.appendChild(laborBudgetRow(siteId, rerender));
+    // 📢 공지 문자 — 전체 (12/11 사장님: 현장 기간 동안 일하는 모두에게)
+    var nsc = Share.noticeScopes(s);
+    if (nsc.length && nsc[0].key === 'all') {
+      var nAll = document.createElement('button'); nAll.type = 'button'; nAll.className = 'notice-all-btn';
+      var ds0 = s.days.map(function (d) { return d.date; }).filter(Share.isIsoDate).sort();
+      nAll.innerHTML = '📢 공지 문자 — 전체 (' + s.days.length + '일 · ' + nsc[0].names.length + '명)<small>' +
+        (ds0.length ? esc(Share.shortDate(ds0[0]) + (ds0.length > 1 ? ' ~ ' + Share.shortDate(ds0[ds0.length - 1]) : '')) + ' ' : '') + '일하는 사람 모두에게</small>';
+      nAll.onclick = function () { openNoticeSheet(siteId, 'all'); };
+      box.appendChild(nAll);
+    }
     var ss = Share.staffStatus(s);
     // 날짜 줄 — 날마다 테두리로 감싸서 누가 어느 날인지 섞이지 않게 한다 (2026-09-26)
     s.days.forEach(function (d, i) {
@@ -3057,7 +3073,8 @@
         onRemove: function (n) { Store.removeStaff(siteId, i, n); rerender(); },
         onAdd: function () { staffDelDay = -1; openStaffPicker(siteId, i, rerender); },
         onDelToggle: function () { staffDelDay = (staffDelDay === i ? -1 : i); rerender(); },
-        carCopy: true
+        carCopy: true,
+        onNotice: function () { openNoticeSheet(siteId, i); }
       });
       row.appendChild(head);
       if (iso) row.appendChild(halfSeg(s, iso, rerender));
@@ -5944,6 +5961,112 @@
       delete boxReading[siteId];
       paintBoxes(siteId);
     });
+  }
+  /* 📢 공지 문자 (2026-12-11 사장님) — 받는 사람(전체 / 일차별) 고르고 문구 → 사장님 폰 문자로 한 명씩 (smsTo, 인원모집과 같은 길)
+     또는 문자앱 단체로 열기. 보낸 기록은 현장의 noticeLog (최근 20개) */
+  var NOTICE_TPL = [
+    ['🅿️ 주차 안내', '주차 안내드립니다. '],
+    ['⏰ 시간 변경', '작업 시작 시간이 변경되었습니다. 시  분까지 도착 부탁드립니다.'],
+    ['🧰 준비물', '준비물 안내: '],
+    ['🔑 출입 비번', '출입 안내: 공동현관 비번 ']
+  ];
+  var noticeDraft = { siteId: '', text: '', off: {} };
+  function openNoticeSheet(siteId, key, result) {
+    var s = Store.getSite(siteId); if (!s) return;
+    if (noticeDraft.siteId !== siteId) noticeDraft = { siteId: siteId, text: '', off: {} };
+    var scopes = Share.noticeScopes(s);
+    var sc = scopes.filter(function (x) { return x.key === key; })[0] || scopes[0];
+    $('taskSheetTitle').textContent = '📢 공지 문자';
+    var body = $('taskBody'); body.innerHTML = '';
+    if (!sc) { body.appendChild(el2('div', 'task-meta', '이 현장에 들어간 사람이 없어요')); $('taskSheet').hidden = false; return; }
+    if (result) {
+      var okN = result.filter(function (r) { return r.ok; }).length;
+      body.appendChild(el2('div', 'nt-done' + (okN === result.length ? '' : ' bad'), (okN === result.length ? '✅ ' : '⚠️ ') + result.length + '명 중 ' + okN + '명 보냄'));
+      var rl = el2('div', 'nt-res');
+      result.forEach(function (r) { rl.appendChild(el2('div', r.ok ? 'ok' : 'bad', r.name + (r.ok ? ' ✓' : ' — ' + (r.why || '못 보냄')))); });
+      body.appendChild(rl);
+    }
+    var lab = function (t) { body.appendChild(el2('div', 'nt-lbl', t)); };
+    lab('받는 사람');
+    var seg = el2('div', 'nt-seg');
+    scopes.forEach(function (x) {
+      var b = el2('button', x.key === sc.key ? 'on' : ''); b.type = 'button';
+      b.appendChild(document.createTextNode(x.label)); b.appendChild(el2('small', '', x.names.length + '명'));
+      b.onclick = function () { noticeDraft.off = {}; openNoticeSheet(siteId, x.key); };
+      seg.appendChild(b);
+    });
+    body.appendChild(seg);
+    lab('이번에 받는 사람 — 누르면 빼기');
+    var ppl = el2('div', 'nt-ppl'), targets = [];
+    sc.names.forEach(function (n) {
+      var ph = anyPhone(n), off = !!noticeDraft.off[n];
+      var b = el2('button', 'nt-p' + (!ph ? ' no' : off ? ' off' : ''), n + (!ph ? ' · 번호 없음' : '')); b.type = 'button';
+      b.onclick = function () {
+        if (!ph) { toast(n + ' 번호가 없어요 — 설정 › 팀원에서 넣으세요'); return; }
+        if (noticeDraft.off[n]) delete noticeDraft.off[n]; else noticeDraft.off[n] = 1;
+        openNoticeSheet(siteId, sc.key);
+      };
+      ppl.appendChild(b);
+      if (ph && !off) targets.push({ name: n, phone: ph });
+    });
+    body.appendChild(ppl);
+    body.appendChild(el2('p', 'nt-note', '사장님은 자동으로 빠져요'));
+    lab('빠른 문구');
+    var tpl = el2('div', 'nt-tpl');
+    NOTICE_TPL.forEach(function (t) {
+      var b = el2('button', '', t[0]); b.type = 'button';
+      b.onclick = function () { noticeDraft.text = (noticeDraft.text ? noticeDraft.text.replace(/\s*$/, '') + '\n' : '') + t[1]; openNoticeSheet(siteId, sc.key); var ta = $('ntText'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } };
+      tpl.appendChild(b);
+    });
+    body.appendChild(tpl);
+    lab('문구');
+    var ta = document.createElement('textarea'); ta.id = 'ntText'; ta.className = 'nt-text'; ta.rows = 5; ta.placeholder = '공지할 내용을 적어 주세요';
+    ta.value = noticeDraft.text;
+    body.appendChild(ta);
+    lab('받는 사람에게 이렇게 가요');
+    var pv = el2('div', 'nt-pv', Share.noticeText(s, noticeDraft.text) || '[' + Share.titleLine(s) + ' 공지]\n…');
+    body.appendChild(pv);
+    var send = el2('button', 'nt-send'); send.type = 'button';
+    var paintSend = function () {
+      send.innerHTML = '📨 ' + targets.length + '명에게 한 명씩 보내기<small>사장님 폰 문자로 · 받는 사람끼리는 서로 안 보여요</small>';
+      send.disabled = !targets.length || !noticeDraft.text.trim();
+    };
+    paintSend();
+    ta.oninput = function () { noticeDraft.text = ta.value; pv.textContent = Share.noticeText(s, ta.value) || '[' + Share.titleLine(s) + ' 공지]\n…'; paintSend(); };
+    send.onclick = function () {
+      var text = Share.noticeText(s, noticeDraft.text);
+      if (!text || !targets.length) return;
+      if (!ownerKeyOn()) { toast('이 기기는 사장님 열쇠가 없어 문자를 보낼 수 없어요 — [문자앱에서 단체로 열기]를 쓰세요'); return; }
+      if (!window.confirm(targets.length + '명에게 공지 문자를 보낼까요?\n\n' + text)) return;
+      send.disabled = true; send.textContent = '📨 보내는 중…';
+      smsTo(siteId, Share.titleLine(s), text, targets.map(function (t) { return t.name; })).then(function (rs) {
+        var cur = Store.getSite(siteId);
+        var log = ((cur && cur.noticeLog) || []).slice(-19);
+        log.push({ at: Date.now(), scope: sc.label, n: rs.length, ok: rs.filter(function (r) { return r.ok; }).length, text: noticeDraft.text.trim() });
+        Store.updateSite(siteId, { noticeLog: log });
+        noticeDraft.text = ''; noticeDraft.off = {};
+        openNoticeSheet(siteId, sc.key, rs);
+      });
+    };
+    body.appendChild(send);
+    var grp = el2('button', 'nt-alt', '💬 문자앱에서 단체로 열기 (내가 직접 보내기)'); grp.type = 'button';
+    grp.onclick = function () {
+      if (!targets.length) { toast('받을 사람이 없어요'); return; }
+      location.href = Share.smsGroupHref(targets.map(function (t) { return t.phone; }), Share.noticeText(s, noticeDraft.text), Share.isIosUA(navigator.userAgent));
+    };
+    body.appendChild(grp);
+    var log = (s.noticeLog || []).slice().reverse();
+    if (log.length) {
+      lab('이 현장에 보낸 공지');
+      log.slice(0, 5).forEach(function (l) {
+        var d = new Date(l.at), hm = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+        var it = el2('div', 'nt-log');
+        it.appendChild(el2('b', '', hm + ' · ' + l.scope + ' ' + l.ok + (l.ok !== l.n ? '/' + l.n : '') + '명'));
+        it.appendChild(el2('div', '', l.text));
+        body.appendChild(it);
+      });
+    }
+    $('taskSheet').hidden = false;
   }
   /* 💸 페이 보내기 (2026-12-10) — 그날 일한 사람마다 [토스로 보내기](계좌·금액 채워서 토스 열기) · [계좌 복사] · [보냄] 표시.
      돈이 저절로 나가지는 않는다 — 토스에서 사장님이 확인을 눌러야 보내진다 */

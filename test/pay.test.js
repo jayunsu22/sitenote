@@ -17,3 +17,12 @@ test('tossSendHref / payCopyText', () => {
 test('normalizePaySent: 90일 지난 건 버림', () => {
   assert.deepStrictEqual(Share.normalizePaySent({ '2026-12-10': { 안병군: 1 }, '2026-08-01': { a: 1 }, x: 1 }, '2026-12-10'), { '2026-12-10': { 안병군: 1 } });
 });
+test('noticeScopes: 전체 + 일차별, 사장님 빼고 한 번씩', () => {
+  const s = { id: 'a', name: '소사sk뷰', days: [{ date: '2026-12-10', staff: ['윤인재', '김정헌'] }, { date: '2026-12-11', staff: ['윤인재', '안병군'] }, { date: '2026-12-12', staff: [] }] };
+  const r = Share.noticeScopes(s);
+  assert.deepStrictEqual(r.map(x => [x.key, x.names]), [['all', ['윤인재', '안병군']], [0, ['윤인재']], [1, ['윤인재', '안병군']]]);
+  assert.strictEqual(r[0].label, '전체 3일');
+  assert.strictEqual(Share.noticeText(s, ' 주차 B2 '), '[소사sk뷰 공지]\n주차 B2');
+  assert.strictEqual(Share.smsGroupHref(['010-1', '010-2'], 'a b', false), 'sms:0101,0102?body=a%20b');
+  assert.strictEqual(Share.smsGroupHref(['010-1'], '', true), 'sms:/open?addresses=0101');
+});
