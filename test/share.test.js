@@ -1427,10 +1427,11 @@ console.log('인원 모집 (2026-11-01)');
     assert.strictEqual(Share.laborBudgetOf({}), 0);
     assert.strictEqual(Share.laborPaySum({ days: [{ date: '2026-11-05', staff: ['가A', '나B'] }, { date: '2026-11-06', staff: ['가A'] }] }, settings.people), 73);
   });
-  test('teamSorted: 페이별·등급별 스위치, 다 끄면 명단 순서', () => {
+  test('teamSorted: 페이별·등급별 스위치, 다 끄면 가나다 순', () => {
     const people = { 가: { pay: '16', grade: 'B' }, 나: { pay: '25', grade: 'A' }, 다: { pay: '23', grade: 'A' }, 라: { pay: '20' } };
     const names = ['가', '나', '다', '라'];
     assert.deepStrictEqual(Share.teamSorted(names, people, {}), names);
+    assert.deepStrictEqual(Share.teamSorted(['안병군', '서영호', '이종암', '염문철'], {}, {}), ['서영호', '안병군', '염문철', '이종암']);
     assert.deepStrictEqual(Share.teamSorted(names, people, { pay: true }), ['나', '다', '라', '가']);
     assert.deepStrictEqual(Share.teamSorted(names, people, { grade: true }), ['나', '다', '가', '라']);
     assert.deepStrictEqual(Share.teamSorted(['다', '나', '라', '가'], people, { grade: true, pay: true }), ['나', '다', '가', '라']);

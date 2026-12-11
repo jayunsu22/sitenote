@@ -2495,7 +2495,7 @@
     });
     return out;
   }
-  // 팀원 화면 정렬 스위치 (11/6, 보기용): 등급 → 페이 높은 순. 둘 다 꺼지면 명단 순서
+  // 팀원 화면 정렬 스위치 (11/6, 보기용): 등급 → 페이 높은 순 → 가나다 (12/11). 둘 다 꺼지면 가나다 순
   var GRADE_RANK = { A: 0, B: 1, C: 2, F: 3 };
   function teamSorted(names, people, opt) {
     opt = opt || {};
@@ -2504,7 +2504,8 @@
     return (names || []).map(function (n, i) { return { n: n, i: i }; }).sort(function (a, b) {
       if (opt.grade && rank(a.n) !== rank(b.n)) return rank(a.n) - rank(b.n);
       if (opt.pay && pay(a.n) !== pay(b.n)) return pay(b.n) - pay(a.n);
-      return a.i - b.i;
+      // 나머지는 가나다 순 (12/11 사장님) — 명단에 넣은 순서가 아니라 이름으로 찾기 쉽게
+      return String(a.n).localeCompare(String(b.n), 'ko') || a.i - b.i;
     }).map(function (x) { return x.n; });
   }
   // 그날 어느 현장·AS 에 들어갔거나 대기로 잡힌 사람 { 이름: 1 }
