@@ -341,12 +341,30 @@
     });
   }
 
+  // 견적 메모 (2026-12-11): 견적서 한 장에 메모 하나. 나만(기본) / 업체도.
+  // pro-quote-memo 는 사장님 열쇠 전용 (owner-key.js 가 x-owner-key 를 붙인다). 메모를 안 보내면 읽기만 한다
+  var MEMO_URL = BASE + '/pro-quote-memo';
+  function 메모주고받기(code, deps, 보낼) {
+    var c = 코드뽑기(code);
+    if (!c || is정산(c) || is1분(c)) return Promise.reject(new Error('이 견적서는 메모를 달 수 없습니다'));
+    return request(deps, MEMO_URL, { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(Object.assign({ code: c }, 보낼 || {})) })
+      .then(function (res) { return res.json(); })
+      .then(function (j) {
+        if (!j || j.error) throw new Error('견적서를 찾지 못했습니다');
+        return { 메모: str(j.메모), 나만: j.나만 !== false };
+      });
+  }
+  function 메모받기(code, deps) { return 메모주고받기(code, deps); }
+  function 메모저장(code, 메모, 나만, deps) { return 메모주고받기(code, deps, { 메모: String(메모 || ''), 나만: !!나만 }); }
+
   var QuoteLink = {
     QUOTE_URL: QUOTE_URL, SAVE_URL: SAVE_URL, DETAIL_URL: DETAIL_URL,
     코드뽑기: 코드뽑기, 보기주소: 보기주소, 짝기억찾기: 짝기억찾기, 짝기억저장: 짝기억저장, 짝기억목록: 짝기억, 짧은주소: 짧은주소, is정산: is정산, is1분: is1분, 정산견적변환: 정산견적변환,
     구역별: 구역별, 요약: 요약,
     후보: 후보, 견적품목들: 견적품목들, 방수추정: 방수추정, 짝짓기: 짝짓기,
-    견적받기: 견적받기, 현장상세받기: 현장상세받기, 품목맞추기: 품목맞추기, 품목값: 품목값
+    견적받기: 견적받기, 현장상세받기: 현장상세받기, 품목맞추기: 품목맞추기, 품목값: 품목값,
+    메모받기: 메모받기, 메모저장: 메모저장
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = QuoteLink;

@@ -2287,13 +2287,67 @@
             '</span><em>' + (x.금액 ? esc(원화(x.금액)) : '') + '</em></div>';
         });
       });
-      그리기('<div class="qv-box qv-open" role="link" tabindex="0" title="눌러서 견적서 열기">' + html + '<div class="qv-tap">🔗 눌러서 견적서 열기</div></div>');
+      var 메모됨 = !정산 && !일분;
+      그리기('<div class="qv-box qv-open" role="link" tabindex="0" title="눌러서 견적서 열기">' + html + '<div class="qv-tap">🔗 눌러서 견적서 열기</div></div>' +
+        (메모됨 ? quoteMemoHtml() : ''));
       // 내역 상자를 눌러도 견적서가 열린다 (12/03 사장님: 눌렀는데 안 열린다)
       var 상자 = $('modalBody').querySelector('.qv-open');
       if (상자) 상자.onclick = function () { window.open(QuoteLink.보기주소(code), '_blank'); };
+      if (메모됨) bindQuoteMemo(code);
     }, function (e) {
       그리기('<p class="hint admin-err">⚠ 견적 내역을 못 받았습니다 (' + esc(e.message) + ')</p>');
     });
+  }
+
+  /* 견적 메모 (2026-12-11 사장님): 추가·빠진 내역을 적어 두고 업체와 조율할 때 안 잊게.
+     견적서 한 장에 메모 하나 — 기본 🔒 나만(견적서에 안 나감), [👀 업체도] 로 바꾸면 견적서 아래에 나온다.
+     발행 표의 원래 '메모' 칸을 같이 쓰고, 메모_나만 체크로 가린다 (n8n 현장견적_메모 / 현장견적_조회) */
+  function quoteMemoHtml() {
+    return '<div class="qm-box" id="qmBox">' +
+      '<div class="qm-head"><b>📝 견적 메모</b><div class="qm-seg" role="group" aria-label="누가 볼지">' +
+        '<button type="button" data-v="me" class="on">🔒 나만</button><button type="button" data-v="all">👀 업체도</button></div></div>' +
+      '<textarea id="qmText" rows="3" placeholder="불러오는 중…" disabled></textarea>' +
+      '<div class="qm-foot"><small id="qmHint">나만 봅니다 · 견적서에 안 나갑니다</small>' +
+        '<button type="button" id="qmSave" class="qm-save" disabled>저장</button></div></div>';
+  }
+  function bindQuoteMemo(code) {
+    var box = $('qmBox'); if (!box) return;
+    var ta = $('qmText'), save = $('qmSave'), hint = $('qmHint');
+    var me = true, 처음 = { 메모: '', 나만: true };
+    var paint = function () {
+      box.querySelectorAll('.qm-seg button').forEach(function (b) { b.classList.toggle('on', (b.dataset.v === 'me') === me); });
+      box.classList.toggle('qm-pub', !me);
+      hint.textContent = me ? '나만 봅니다 · 견적서에 안 나갑니다' : '견적서 아래에 나옵니다 · 업체가 봅니다';
+      var 바뀜 = ta.value.trim() !== 처음.메모.trim() || me !== 처음.나만;
+      save.disabled = ta.disabled || !바뀜;
+      save.textContent = 바뀜 ? '저장' : '저장됨';
+    };
+    box.querySelectorAll('.qm-seg button').forEach(function (b) {
+      b.onclick = function () { if (ta.disabled) return; me = b.dataset.v === 'me'; paint(); };
+    });
+    ta.oninput = paint;
+    if (!ownerKeyOn()) {
+      ta.placeholder = '이 기기는 사장님 열쇠가 없어 메모를 쓸 수 없습니다'; hint.textContent = ''; save.textContent = '저장'; return;
+    }
+    QuoteLink.메모받기(code, quoteDeps).then(function (m) {
+      if (!$('qmBox') || $('qmBox') !== box) return;
+      처음 = m; me = m.나만; ta.value = m.메모; ta.disabled = false;
+      ta.placeholder = '예) 실측 후 작은방 몰딩 +3만 / 베란다 빠짐 — 업체와 조율한 내용';
+      paint();
+    }, function (e) {
+      ta.placeholder = '메모를 못 불러왔습니다 (' + e.message + ')';
+    });
+    save.onclick = function () {
+      var 글 = ta.value.trim(), 나만 = me;
+      save.disabled = true; save.textContent = '저장 중…';
+      QuoteLink.메모저장(code, 글, 나만, quoteDeps).then(function (m) {
+        처음 = m; paint();
+        toast(나만 ? '메모 저장 · 나만 봅니다' : '메모 저장 · 견적서에도 나옵니다');
+      }, function (e) {
+        save.disabled = false; save.textContent = '저장';
+        toast('메모 저장 실패: ' + e.message);
+      });
+    };
   }
 
   // 이 현장에 이어 붙일 견적서 고르기 — 거래처에 이어 둔 견적서·발행 목록에서 고르거나 코드를 직접 넣는다
