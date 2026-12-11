@@ -2134,3 +2134,6 @@ body.ps-open { overflow: hidden; }
 .pay-mark { flex: 1; border: 1.5px solid #cbd5e1; background: #f8fafc; color: #475569; }
 .pay-mark.on { border-color: #16a34a; background: #16a34a; color: #fff; }
 .pay-hint { margin-top: 4px; }
+
+/* 🚗 차량번호 복사 (12/11) */
+.chip.car-copy { color: #1d4ed8; background: #eff6ff; border-color: #bfdbfe; padding: 5px 12px; font-weight: 800; }

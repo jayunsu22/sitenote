@@ -2764,6 +2764,18 @@
       rm.onclick = function (e) { e.stopPropagation(); opts.onDelToggle(); };
       container.appendChild(rm);
     }
+    // 🚗 차량번호 복사 (12/11 사장님: 날짜별로 관리실 차량 등록) — 그날 사람들 차량번호만, 한 줄에 하나
+    if (opts && opts.carCopy && (names || []).length) {
+      var cc = document.createElement('button'); cc.type = 'button'; cc.className = 'chip car-copy'; cc.textContent = '🚗 차량번호 복사';
+      cc.onclick = function (e) {
+        e.stopPropagation();
+        var cars = [], miss = [];
+        names.forEach(function (n) { var v = String(Share.personOf(state.settings.people, n).car || '').trim(); if (!v) miss.push(n); else if (cars.indexOf(v) === -1) cars.push(v); });
+        if (!cars.length) { toast('차량번호가 적힌 사람이 없어요 — 설정 › 팀원에서 넣으세요'); return; }
+        copyText(cars.join('\n'), '차량번호 ' + cars.length + '대 복사했어요' + (miss.length ? ' (차량 없음: ' + miss.join(', ') + ')' : ''));
+      };
+      container.appendChild(cc);
+    }
   }
   function dayLabel(i, date) {
     return (i + 1) + '일차' + (date ? ' ' + Share.dayLabel(date) : '');
@@ -3044,7 +3056,8 @@
         } : null,
         onRemove: function (n) { Store.removeStaff(siteId, i, n); rerender(); },
         onAdd: function () { staffDelDay = -1; openStaffPicker(siteId, i, rerender); },
-        onDelToggle: function () { staffDelDay = (staffDelDay === i ? -1 : i); rerender(); }
+        onDelToggle: function () { staffDelDay = (staffDelDay === i ? -1 : i); rerender(); },
+        carCopy: true
       });
       row.appendChild(head);
       if (iso) row.appendChild(halfSeg(s, iso, rerender));
