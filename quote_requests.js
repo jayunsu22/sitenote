@@ -97,7 +97,37 @@
     out.sort(function (a, b) {
       return (순위[a.상태] - 순위[b.상태]) || String(b.날짜).localeCompare(String(a.날짜));
     });
+    최신표시(out);
     return out;
+  }
+
+  /* ✨ 최신 (2026-12-13 사장님: 같은 현장을 고쳐 여러 번 발행하면 어느 게 마지막인지 헷갈린다)
+     같은 현장으로 발행한 견적이 둘 이상이면 가장 늦게 발행한 것에만 x.최신 = true. 하나뿐이면 안 붙인다 (다 붙으면 뜻이 없다).
+     같은 현장 = 제목에서 발행 시각·'12월9일 오후7시'·(업체미확인) 을 뗀 이름이 같거나, 현장관리 현장 id 가 같은 것 */
+  function 묶음이름(이름) {
+    return 견적현장명(String(이름 || '')
+      .replace(/\s*\((?:\d{1,2}\/\d{1,2}\s+\d{1,2}:\d{2})\)\s*$/, '')
+      .replace(/\s+\d{1,2}:\d{2}\s*$/, '')).replace(/\s+/g, '');
+  }
+  function 최신표시(목록) {
+    var 발행 = (목록 || []).filter(function (x) { return x && x.상태 === '발행' && x.견적코드 && x.날짜; });
+    var 부모 = {};
+    function 뿌리(k) { while (부모[k] && 부모[k] !== k) k = 부모[k]; return k; }
+    function 잇기(a, b) { var ra = 뿌리(a), rb = 뿌리(b); if (ra !== rb) 부모[ra] = rb; }
+    발행.forEach(function (x) {
+      var k = 'c:' + x.견적코드; 부모[k] = 부모[k] || k;
+      var n = 묶음이름(x.이름);
+      if (n) { 부모['n:' + n] = 부모['n:' + n] || 'n:' + n; 잇기(k, 'n:' + n); }
+      if (x.현장ID) { 부모['s:' + x.현장ID] = 부모['s:' + x.현장ID] || 's:' + x.현장ID; 잇기(k, 's:' + x.현장ID); }
+    });
+    var 무리 = {};
+    발행.forEach(function (x) { var r = 뿌리('c:' + x.견적코드); (무리[r] = 무리[r] || []).push(x); });
+    Object.keys(무리).forEach(function (r) {
+      var g = 무리[r];
+      if (g.length < 2) return;
+      g.slice().sort(function (a, b) { return String(b.날짜).localeCompare(String(a.날짜)); })[0].최신 = true;
+    });
+    return 목록;
   }
 
   function 답장전수(목록) {
@@ -153,7 +183,7 @@
       .map(function (x) { return x.p; });
   }
 
-  var QuoteRequests = { 요청내역: 요청내역, 답장전수: 답장전수, 코드뽑기: 코드뽑기, 코드목록: 코드목록,
+  var QuoteRequests = { 요청내역: 요청내역, 최신표시: 최신표시, 답장전수: 답장전수, 코드뽑기: 코드뽑기, 코드목록: 코드목록,
                         견적현장찾기: 견적현장찾기, 견적현장명: 견적현장명, 비슷한현장업무: 비슷한현장업무 };
 
   /* ---------- 화면 (브라우저에서만) ---------- */
@@ -362,7 +392,10 @@
         if (x.연결) 제목.appendChild(el('span', 'qreq-linked', '연결'));   // 이름 옆에 붙인다
         t.appendChild(제목);
         if (x.요약) t.appendChild(el('span', 'qreq-sum', x.요약));
-        t.appendChild(el('span', 'qreq-m', 짧은날(x.날짜) + (x.금액 ? ' · ' + 원(x.금액) : '') + (x.견적코드 ? ' · /q/' + x.견적코드 : '')));
+        var 줄 = el('span', 'qreq-m', 짧은날(x.날짜));
+        if (x.최신) 줄.appendChild(el('span', 'qreq-new', '최신'));   // 발행 날짜 바로 옆 (12/13)
+        줄.appendChild(document.createTextNode((x.금액 ? ' · ' + 원(x.금액) : '') + (x.견적코드 ? ' · /q/' + x.견적코드 : '')));
+        t.appendChild(줄);
         row.appendChild(t);
         row.onclick = function () {
           // 발행한 건 견적서, 아직이면 방문견적(저장함에서 이어서)
