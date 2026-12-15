@@ -210,6 +210,12 @@
         new TextEncoder().encode(x.이름).forEach(function (b) { bin += String.fromCharCode(b); });
         링크 += '&n=' + btoa(bin).split('+').join('-').split('/').join('_').split('=').join('');
       }
+      // a = 발행 시각 MMDDHHmm → 카톡 카드 둘째 줄 '12/15 20:38 발행' (12/16). 이름 끝에 '(12/15 20:38)' 이 이미 있으면 서버가 그걸 쓴다
+      var 때 = /T/.test(String(x.날짜 || '')) ? new Date(x.날짜) : null;
+      if (때 && !isNaN(때) && !/\(\d{1,2}\/\d{1,2}\s+\d{1,2}:\d{2}\)\s*$/.test(x.이름 || '')) {
+        var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+        링크 += '&a=' + p2(때.getMonth() + 1) + p2(때.getDate()) + p2(때.getHours()) + p2(때.getMinutes());
+      }
       // k = 복사할 때마다 바뀌는 꼬리 (12/16). 카톡은 한 번 읽은 주소의 미리보기를 오래 기억해서,
       // 처음 읽을 때 실패하면 같은 링크는 다시 붙여도 제목 없이 주소만 나왔다. 주소를 매번 다르게 해 새로 읽게 한다.
       링크 += '&k=' + Date.now().toString(36).slice(-5);
