@@ -210,6 +210,9 @@
         new TextEncoder().encode(x.이름).forEach(function (b) { bin += String.fromCharCode(b); });
         링크 += '&n=' + btoa(bin).split('+').join('-').split('/').join('_').split('=').join('');
       }
+      // k = 복사할 때마다 바뀌는 꼬리 (12/16). 카톡은 한 번 읽은 주소의 미리보기를 오래 기억해서,
+      // 처음 읽을 때 실패하면 같은 링크는 다시 붙여도 제목 없이 주소만 나왔다. 주소를 매번 다르게 해 새로 읽게 한다.
+      링크 += '&k=' + Date.now().toString(36).slice(-5);
       return 링크;
     }
     // 복사되면 버튼 글이 잠깐 '복사됨' 으로. 막히면 주소를 보여 줘서 길게 눌러 복사
