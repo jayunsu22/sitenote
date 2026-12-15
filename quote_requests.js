@@ -4,7 +4,7 @@
      - 저장함 건 중 요청.거래처ID 가 이 거래처인 것 → 답장 전 / 작성 중 / 발행
      - 발행목록 중 현장관리_거래처ID 가 이 거래처인 것 → 발행 (저장함에서 지웠어도 남는다)
      - 손으로 이어 붙인 견적서(거래처.quoteCodes) → 발행 (2026-10-18)
-   [＋ 견적요청 작성하기] 는 방문견적을 ?req=1&client=<거래처ID> 로 연다.
+   [🏠 주택 견적 작성] 은 방문견적을 ?req=1&client=<거래처ID> 로, [🏢 상가 견적 작성] 은 상가 견적을 ?new=1&client=<거래처ID>&cname=<이름> 로 연다 (12/16).
    [🔗 기존견적서 연결하기] 는 이 앱을 거치지 않고 발행한 견적서를 거래처에 이어 붙인다 —
    견적코드(또는 /q/코드 주소)를 거래처 기록에만 적어 두므로 방문견적 쪽은 건드리지 않는다.
    줄 오른쪽 ✕ 는 그 줄을 이 목록에서만 숨긴다(2026-10-20, 거래처.hiddenQuotes). 다시 발행하며 쌓인
@@ -192,6 +192,7 @@
   if (typeof document !== 'undefined') {
     var RESTORE = 'https://primary-production-a6fa.up.railway.app/webhook/pro-box-restore';
     var QUOTE_APP = 'https://songil.netlify.app/quote_pro.html';
+    var SHOP_APP = 'https://songil.netlify.app/shop_quote.html';   // 🏢 상가 견적 (12/16)
     var VIEW = 'https://songil.netlify.app/q/';
     var 새로받기_MS = 2 * 60 * 1000;
     var 열림 = false;
@@ -365,9 +366,18 @@
       if (!열림) return;
 
       var body = el('div', 'fixed-body qreq-body');
-      var add = el('button', 'btn-sm primary qreq-add', '＋ 견적요청 작성하기');
+      // 주택 / 상가 두 갈래 (12/16 사장님). 상가는 품목·단가를 직접 넣는 상가 견적(shop_quote) 을 새로 열고 업체를 잡아 둔다
+      var adds = el('div', 'qreq-adds');
+      var add = el('button', 'btn-sm primary qreq-add', '🏠 주택 견적 작성');
       add.onclick = function () { window.open(QUOTE_APP + '?req=1&client=' + encodeURIComponent(clientId), '_blank'); };
-      body.appendChild(add);
+      adds.appendChild(add);
+      var shop = el('button', 'btn-sm primary qreq-add qreq-shop', '🏢 상가 견적 작성');
+      shop.onclick = function () {
+        var c = ((root.Store && root.Store.state && root.Store.state.clients) || []).find(function (x) { return x && x.id === clientId; });
+        window.open(SHOP_APP + '?new=1&client=' + encodeURIComponent(clientId) + (c && c.name ? '&cname=' + encodeURIComponent(c.name) : ''), '_blank');
+      };
+      adds.appendChild(shop);
+      body.appendChild(adds);
       // 이 앱을 거치지 않고 발행한 견적서를 이 거래처에 이어 붙인다 (2026-10-18)
       var link = el('button', 'btn-sm qreq-link' + (연결열림 ? ' on' : ''), (연결열림 ? '▾ ' : '🔗 ') + '기존견적서 연결하기');
       link.onclick = function () { 연결열림 = !연결열림; render(wrap, clientId); };

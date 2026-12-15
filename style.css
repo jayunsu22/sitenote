@@ -1180,6 +1180,9 @@ textarea { resize: vertical; line-height: 1.5; min-height: calc(6em + 22px); } /
 .qreq-badge { padding: 1px 8px; border-radius: 999px; background: #e5484d; color: #fff; font-size: 11.5px; font-weight: 800; }
 .qreq-badge[hidden] { display: none; }
 .qreq-body { padding-top: 10px; }
+.qreq-adds { display: flex; gap: 8px; margin-bottom: 8px; }
+.qreq-adds .qreq-add { flex: 1; margin-bottom: 0; }
+.qreq-add.qreq-shop { background: #0f766e; border-color: #0f766e; }
 .qreq-add { display: block; width: 100%; padding: 11px; margin-bottom: 8px; background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700; }
 /* 기존 견적서 이어 붙이기 (2026-10-18) */
 .qreq-link { display: block; width: 100%; padding: 10px; margin-bottom: 8px; font-weight: 700; color: var(--primary); border-color: #93c5fd; background: #eff6ff; }
