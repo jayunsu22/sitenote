@@ -55,6 +55,8 @@
       var 앞 = it && (it.이전견적코드 || (it.상태 && it.상태.이전견적코드));
       if (Array.isArray(앞)) 앞.forEach(function (c) { if (c && c !== it.현장코드) 밀려난[c] = true; });
     });
+    // 상가 견적(shop_quote)은 저장함이 없어 발행 줄의 앞견적코드로 고친 앞 견적서를 뺀다 (12/16)
+    (발행 || []).forEach(function (p) { if (p && p.앞견적코드 && p.앞견적코드 !== p.견적코드) 밀려난[p.앞견적코드] = true; });
     var out = [];
     (박스항목 || []).forEach(function (it) {
       if (!it) return;
