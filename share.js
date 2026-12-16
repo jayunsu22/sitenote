@@ -1638,7 +1638,21 @@
     var people = (Array.isArray(v.people) ? v.people : []).map(function (p) {
       return { name: str(p && p.name), phone: str(p && p.phone) };
     }).filter(function (p) { return p.name || p.phone; });
-    return { id: str(v.id) || ('v' + (i + 1) + '_' + str(v.name).replace(/\s+/g, '')), name: str(v.name), people: people, addr: str(v.addr) };   // addr: 길안내 주소 (12/9)
+    return { id: str(v.id) || ('v' + (i + 1) + '_' + str(v.name).replace(/\s+/g, '')), name: str(v.name), people: people, addr: str(v.addr), memo: str(v.memo) };   // addr: 길안내 주소 (12/9), memo: 창고 비번 등 (12/16)
+  }
+  /* 📤 거래처 주소 보내기 (12/16 사장님: 다른 사람이 필름 받으러 갈 때) — 문자·카톡에 보낼 글.
+     withMemo: 메모(창고 비번 등)도 넣을지 */
+  function vendorAddrText(v, withMemo) {
+    v = normalizeVendor(v, 0);
+    var 줄 = ['[필름 받으러 가는 곳]', v.name];
+    if (v.addr) {
+      줄.push(v.addr);
+      줄.push('🧭 길안내 https://map.kakao.com/link/search/' + v.addr.trim().replace(/\s+/g, '%20'));   // 한글은 그대로 (주소가 짧게 보이게), 띄어쓰기만 %20
+    }
+    var 담당 = v.people.filter(function (p) { return p.phone; })[0];
+    if (담당) 줄.push('📞 ' + (담당.name ? 담당.name + ' ' : '') + 담당.phone);
+    if (withMemo && v.memo) 줄.push('📝 ' + v.memo);
+    return 줄.join('\n');
   }
   function filmVendors(settings) {
     return (((settings || {}).filmVendors) || []).map(normalizeVendor).filter(function (v) { return v.name; });
@@ -3063,6 +3077,7 @@
     normalizeTaskRules: normalizeTaskRules,
     autoTasks: autoTasks,
     filmVendors: filmVendors,
+    vendorAddrText: vendorAddrText,
     vendorForSite: vendorForSite,
     stockNames: stockNames,
     isStockItem: isStockItem,

@@ -8090,7 +8090,22 @@
       adIn.placeholder = '📍 주소 (길안내용, 예: 인천 서구 가좌동 123-4)';
       adIn.addEventListener('input', function () { var list = vendorsNow(); list[vi].addr = adIn.value; saveVendors(list); });
       ad.appendChild(adIn);
+      // 📤 주소 보내기 (12/16 사장님: 다른 사람이 필름 받으러 갈 때 주소·창고 비번을 보낸다)
+      var adSend = el2('button', 'fv-send', '📤 주소 보내기'); adSend.type = 'button';
+      adSend.onclick = function () { openVendorSend(vi); };
+      ad.appendChild(adSend);
       card.appendChild(ad);
+      // 📝 메모 (12/16) — 창고 비번·여는 시간 등. 주소 보내기에 같이 들어간다
+      var mo = el2('label', 'fv-memo');
+      mo.appendChild(el2('small', '', '📝 메모 (창고 비번·여는 시간 등)'));
+      var moIn = document.createElement('textarea'); moIn.rows = 1; moIn.value = v.memo || ''; moIn.dataset.noStamp = '';
+      moIn.placeholder = '예: 창고 비번 1234* · 뒷문으로 · 평일 8~18시';
+      var moFit = function () { if (!moIn.offsetParent) return; moIn.style.height = 'auto'; moIn.style.height = moIn.scrollHeight + 'px'; };   // 숨은 탭에선 높이가 0 이라 안 맞춤
+      moIn.addEventListener('input', function () { var list = vendorsNow(); list[vi].memo = moIn.value; saveVendors(list); moFit(); });
+      moIn.addEventListener('focus', moFit);
+      mo.appendChild(moIn);
+      card.appendChild(mo);
+      setTimeout(moFit, 0);
 
       var people = v.people.slice();
       if (fvDraftIdx === vi) people.push({ name: '', phone: '' });   // 아직 안 적은 빈 줄
@@ -8129,6 +8144,58 @@
       card.appendChild(addP);
       box.appendChild(card);
     });
+  }
+  /* 📤 거래처 주소 보내기 창 (12/16) — 팀원(번호 있는 사람)을 눌러 고르고 [＋ 번호 직접], 글은 고칠 수 있다.
+     메모도 같이 보내기는 처음에 켜 둔다 (사장님). [💬 문자 보내기] = 문자앱, [📋 복사 → 카톡] */
+  function openVendorSend(vi) {
+    var v = vendorsNow()[vi];
+    if (!v) return;
+    if (!String(v.addr || '').trim()) { toast('주소를 먼저 적어 주세요'); return; }
+    var people = state.settings.people || {};
+    var team = (state.settings.team || []).filter(function (n) { return Share.personOf(people, n).phone; });
+    var 고른 = {}, 직접 = [];
+    openModal('📤 ' + v.name + ' 주소 보내기',
+      '<div class="vs-lb">누구에게? (팀원 · 직접 번호)</div><div class="vs-chips" id="vsChips"></div>' +
+      '<div class="vs-lb">보낼 내용</div><textarea id="vsText" class="vs-text" rows="7" data-no-stamp></textarea>' +
+      (v.memo ? '<label class="vs-ck"><input type="checkbox" id="vsMemo" checked> 메모(' + esc(v.memo.length > 14 ? v.memo.slice(0, 14) + '…' : v.memo) + ')도 같이 보내기</label>' : ''),
+      [
+        { label: '📋 복사 → 카톡', cls: 'vs-kakao', onClick: function () {
+          var t = $('vsText').value;
+          var ok = function () { toast('복사했어요 — 카톡에 붙여 넣으세요'); closeModal(); };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { window.prompt('길게 눌러 복사하세요', t); });
+          else window.prompt('길게 눌러 복사하세요', t);
+        } },
+        { label: '💬 문자 보내기', cls: 'primary', onClick: function () {
+          var 번호 = team.filter(function (n) { return 고른[n]; }).map(function (n) { return Share.personOf(people, n).phone; }).concat(직접);
+          var t = $('vsText').value;
+          var href = 번호.length ? Share.smsGroupHref(번호, t, Share.isIosUA(navigator.userAgent)) : 'sms:?body=' + encodeURIComponent(t);   // 안 고르면 문자앱에서 받는 사람 고르기
+          closeModal();
+          location.href = href;
+        } }
+      ]);
+    var 글 = function () { $('vsText').value = Share.vendorAddrText(v, !$('vsMemo') || $('vsMemo').checked); };
+    var 칩 = function () {
+      var box = $('vsChips'); box.innerHTML = '';
+      team.forEach(function (n) {
+        var c = el2('button', 'vs-chip' + (고른[n] ? ' on' : ''), (고른[n] ? '✔ ' : '') + n); c.type = 'button';
+        c.onclick = function () { 고른[n] = !고른[n]; 칩(); };
+        box.appendChild(c);
+      });
+      직접.forEach(function (ph, i) {
+        var c = el2('button', 'vs-chip on', '✔ ' + ph + ' ✕'); c.type = 'button';
+        c.onclick = function () { 직접.splice(i, 1); 칩(); };
+        box.appendChild(c);
+      });
+      var add = el2('button', 'vs-chip add', '＋ 번호 직접'); add.type = 'button';
+      add.onclick = function () {
+        var ph = window.prompt('받는 사람 전화번호', '');
+        ph = String(ph || '').replace(/[^0-9]/g, '');
+        if (ph.length >= 9) { 직접.push(ph); 칩(); }
+      };
+      box.appendChild(add);
+    };
+    칩(); 글();
+    if ($('vsMemo')) $('vsMemo').onchange = 글;
   }
   bindListAdder('filmVendorInput', 'btnAddFilmVendor', function () { return vendorsNow().map(function (v) { return v.name; }); }, function (names) {
     // bindListAdder 는 이름 목록만 다루므로, 새로 들어온 이름만 거래처로 만든다
