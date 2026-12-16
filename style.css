@@ -2214,3 +2214,13 @@ body.ps-open { overflow: hidden; }
 .vs-ck { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14.5px; font-weight: 700; }
 .vs-ck input { width: 20px; height: 20px; }
 #modalBtns .vs-kakao { background: #fee500; color: #111; border-color: #fee500; }
+
+/* 🔗 공지 문자에 기사접속 링크 같이 (12/17) */
+.nt-wl { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 11px 12px; border: 2px solid #cbd5e1; border-radius: 14px; background: #fff; cursor: pointer; }
+.nt-wl input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: #1d4ed8; }
+.nt-wl-t b { display: block; font-size: 15px; color: #334155; }
+.nt-wl-t small { display: block; font-size: 12px; font-weight: 600; color: #64748b; }
+.nt-wl.on { border-color: #1d4ed8; background: #eff6ff; }
+.nt-wl.on b { color: #1e3a8a; }
+.nt-wl.dis { border-color: #e2e8f0; background: #f8fafc; opacity: .75; }
+.nt-wl.dis b { color: #94a3b8; }

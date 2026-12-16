@@ -6037,6 +6037,9 @@
     if (noticeDraft.siteId !== siteId) noticeDraft = { siteId: siteId, text: '', off: {} };
     var scopes = Share.noticeScopes(s);
     var sc = scopes.filter(function (x) { return x.key === key; })[0] || scopes[0];
+    // 🔗 기사접속 링크 같이 보내기 (12/17 사장님) — 체크하면 문자 맨 끝에 (관리자 앱 [기사접속 링크복사] 와 같은 주소)
+    var wlUrl = Share.workerLink(s);
+    var 글 = function (t) { var x = Share.noticeText(s, t); return x && noticeDraft.wl && wlUrl ? x + '\n\n🔗 기사접속: ' + wlUrl : x; };
     $('taskSheetTitle').textContent = '📢 공지 문자';
     var body = $('taskBody'); body.innerHTML = '';
     if (!sc) { body.appendChild(el2('div', 'task-meta', '이 현장에 들어간 사람이 없어요')); $('taskSheet').hidden = false; return; }
@@ -6084,8 +6087,17 @@
     var ta = document.createElement('textarea'); ta.id = 'ntText'; ta.className = 'nt-text'; ta.rows = 5; ta.placeholder = '공지할 내용을 적어 주세요';
     ta.value = noticeDraft.text;
     body.appendChild(ta);
+    var wl = el2('label', 'nt-wl' + (!wlUrl ? ' dis' : noticeDraft.wl ? ' on' : ''));
+    var wcb = document.createElement('input'); wcb.type = 'checkbox'; wcb.checked = !!(wlUrl && noticeDraft.wl); wcb.disabled = !wlUrl;
+    var wtx = el2('span', 'nt-wl-t');
+    wtx.appendChild(el2('b', '', '🔗 기사접속 링크 같이 보내기'));
+    wtx.appendChild(el2('small', '', !wlUrl ? '현장업무에 연결된 현장만 넣을 수 있어요' : noticeDraft.wl ? '문자 맨 끝에 붙어요 · 예약 문자에도 같이' : '누르면 문자 맨 끝에 붙어요'));
+    wl.appendChild(wcb); wl.appendChild(wtx);
+    if (!wlUrl) wl.onclick = function () { toast('현장업무에 연결된 현장만 기사접속 링크를 넣을 수 있어요'); };
+    wcb.onchange = function () { noticeDraft.wl = wcb.checked; openNoticeSheet(siteId, sc.key); };
+    body.appendChild(wl);
     lab('받는 사람에게 이렇게 가요');
-    var pv = el2('div', 'nt-pv', Share.noticeText(s, noticeDraft.text) || '[' + Share.titleLine(s) + ' 공지]\n…');
+    var pv = el2('div', 'nt-pv', 글(noticeDraft.text) || '[' + Share.titleLine(s) + ' 공지]\n…');
     body.appendChild(pv);
     var send = el2('button', 'nt-send'); send.type = 'button';
     var paintSend = function () {
@@ -6093,9 +6105,9 @@
       send.disabled = !targets.length || !noticeDraft.text.trim();
     };
     paintSend();
-    ta.oninput = function () { noticeDraft.text = ta.value; pv.textContent = Share.noticeText(s, ta.value) || '[' + Share.titleLine(s) + ' 공지]\n…'; paintSend(); paintRsv(); };
+    ta.oninput = function () { noticeDraft.text = ta.value; pv.textContent = 글(ta.value) || '[' + Share.titleLine(s) + ' 공지]\n…'; paintSend(); paintRsv(); };
     send.onclick = function () {
-      var text = Share.noticeText(s, noticeDraft.text);
+      var text = 글(noticeDraft.text);
       if (!text || !targets.length) return;
       if (!ownerKeyOn()) { toast('이 기기는 사장님 열쇠가 없어 문자를 보낼 수 없어요 — [문자앱에서 단체로 열기]를 쓰세요'); return; }
       if (!window.confirm(targets.length + '명에게 공지 문자를 보낼까요?\n\n' + text)) return;
@@ -6141,7 +6153,7 @@
     }
     paintRsv();
     rgo.onclick = function () {
-      var text = Share.noticeText(s, noticeDraft.text), at = noticeDraft.at;
+      var text = 글(noticeDraft.text), at = noticeDraft.at;
       if (!text || !targets.length || !(at > Date.now() + 60e3)) return;
       if (!ownerKeyOn()) { toast('이 기기는 사장님 열쇠가 없어 예약할 수 없어요'); return; }
       if (!window.confirm(Share.noticeAtLabel(at, Date.now()) + '에 ' + targets.length + '명에게 보낼까요?\n\n' + text)) return;
@@ -6159,7 +6171,7 @@
     var grp = el2('button', 'nt-alt', '💬 문자앱에서 단체로 열기 (내가 직접 보내기)'); grp.type = 'button';
     grp.onclick = function () {
       if (!targets.length) { toast('받을 사람이 없어요'); return; }
-      location.href = Share.smsGroupHref(targets.map(function (t) { return t.phone; }), Share.noticeText(s, noticeDraft.text), Share.isIosUA(navigator.userAgent));
+      location.href = Share.smsGroupHref(targets.map(function (t) { return t.phone; }), 글(noticeDraft.text), Share.isIosUA(navigator.userAgent));
     };
     body.appendChild(grp);
     // ⏰ 예약된 공지 — n8n 에서 가져와 그린다 (기다림: [취소] / 보냄: 결과, 앱 보낸 기록에도 한 번 적는다)
