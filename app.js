@@ -7480,6 +7480,72 @@
   }
   // 팀원 명단에서 지금 보고 있는 등급 탭 ('' = 전체). 앱을 다시 열면 전체부터 (2026-10-16)
   var teamTab = '';
+  // 🔍 이름 찾기 (12/17 사장님: 67명이라 사람 찾기가 힘듦) — 찾는 글자(teamQ) 또는 초성 버튼(teamCho). 앱을 다시 열면 비어 있음
+  var teamQ = '', teamCho = '';
+  var TEAM_CHO = 'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ';
+  var 홑초성 = function (c) { return ({ 'ㄲ': 'ㄱ', 'ㄸ': 'ㄷ', 'ㅃ': 'ㅂ', 'ㅆ': 'ㅅ', 'ㅉ': 'ㅈ' })[c] || c; };
+  function teamFindBar(team) {
+    var bar = el2('div', 'tf');
+    var inw = el2('div', 'tf-in');
+    inw.appendChild(el2('span', 'tf-ic', '🔍'));
+    var inp = document.createElement('input'); inp.id = 'teamFindQ'; inp.type = 'search'; inp.autocomplete = 'off';
+    inp.placeholder = '이름 찾기 (ㄱㅈ 처럼 초성도 돼요)'; inp.value = teamQ;
+    var x = el2('button', 'tf-x', '✕'); x.type = 'button'; x.hidden = !teamQ; x.setAttribute('aria-label', '찾기 지우기');
+    inw.appendChild(inp); inw.appendChild(x);
+    bar.appendChild(inw);
+    var has = {};
+    team.forEach(function (n) { has[홑초성(Share.choOf(String(n).charAt(0)))] = 1; });
+    var strip = el2('div', 'tf-cho'); strip.hidden = !!teamQ;
+    TEAM_CHO.split('').forEach(function (c) {
+      var b = el2('button', (teamCho === c ? 'on' : '') + (has[c] ? '' : ' no'), c); b.type = 'button';
+      b.onclick = function () {
+        if (!has[c]) return;
+        teamCho = teamCho === c ? '' : c;
+        teamTab = '';   // 찾을 땐 등급 탭 말고 전체에서
+        renderTeamList();
+      };
+      strip.appendChild(b);
+    });
+    bar.appendChild(strip);
+    bar.appendChild(el2('div', 'tf-cnt'));
+    // 처음 찾기 시작할 때 등급 탭이 골라져 있으면 전체로 (한글 입력 중에는 다시 그리지 않는다 — 글자가 깨진다)
+    inp.onfocus = function () {
+      if (!teamTab) return;
+      teamTab = ''; renderTeamList();
+      var again = $('teamFindQ'); if (again) again.focus();
+    };
+    inp.oninput = function () {
+      teamQ = inp.value; x.hidden = !teamQ;
+      if (teamQ && teamCho) { teamCho = ''; strip.querySelectorAll('button.on').forEach(function (b) { b.classList.remove('on'); }); }
+      strip.hidden = !!teamQ;
+      applyTeamFind();
+    };
+    x.onclick = function () { teamQ = ''; renderTeamList(); };
+    return bar;
+  }
+  function applyTeamFind() {
+    var box = $('teamList'); if (!box) return;
+    var q = teamQ.trim(), on = !!(q || teamCho), n = 0;
+    box.querySelectorAll('.team-order-btns, .team-sorts, .team-tabs, .team-none').forEach(function (e) { e.hidden = on; });
+    box.querySelectorAll('.team-card').forEach(function (row) {
+      var nm = row.dataset.name || '', m = null;
+      if (q) m = Share.nameMatch(nm, q);
+      else if (teamCho) m = 홑초성(Share.choOf(nm.charAt(0))) === teamCho ? [0, 1] : null;
+      row.hidden = on && !m;
+      var span = row.querySelector('.team-nm');
+      if (span) span.innerHTML = m && on ? esc(nm.slice(0, m[0])) + '<mark>' + esc(nm.substr(m[0], m[1])) + '</mark>' + esc(nm.slice(m[0] + m[1])) : esc(nm);
+      if (m) n++;
+    });
+    // 한참 내려온 데서 찾으면 찾은 사람이 위로 지나가 있다 — 명단 맨 위로 올려 준다
+    var top = box.getBoundingClientRect().top;
+    if (on && top < 0) window.scrollTo(0, window.pageYOffset + top - 8);
+    var cnt = box.querySelector('.tf-cnt');
+    if (cnt) {
+      cnt.hidden = !on;
+      cnt.className = 'tf-cnt' + (on && !n ? ' none' : '');
+      cnt.textContent = !on ? '' : !n ? '찾는 사람이 없어요' : q ? '🔍 ' + n + '명 찾음 · ✕ 누르면 전체 명단' : teamCho + ' 으로 시작하는 ' + n + '명 · 한 번 더 누르면 전체';
+    }
+  }
   function renderTeamList() {
     var box = $('teamList'); box.innerHTML = '';
     var team = state.settings.team || [];
@@ -7487,6 +7553,7 @@
       var e = document.createElement('div'); e.className = 'sec-empty'; e.textContent = '아직 없음';
       box.appendChild(e);
     }
+    if (team.length > 1) box.appendChild(teamFindBar(team));
     // 등급 탭: 전체 / A / B / C / F — 옆의 숫자는 그 등급 사람 수.
     // 등급을 안 정한 사람(미정)은 [전체]에서만 보인다
     var gradeOf = function (n) { return Share.personOf(state.settings.people, n).grade; };
@@ -7528,7 +7595,7 @@
     shown = Share.teamSorted(shown, state.settings.people, { pay: !!state.settings.teamSortPay, grade: !!state.settings.teamSortGrade });
     var pickNo = Share.recruitPickOf(null, state.settings);
     if (team.length && !shown.length) {
-      var none = document.createElement('div'); none.className = 'sec-empty';
+      var none = document.createElement('div'); none.className = 'sec-empty team-none';
       none.textContent = teamTab + '등급인 사람이 아직 없습니다. [수정]에서 등급을 정할 수 있습니다.';
       box.appendChild(none);
     }
@@ -7538,11 +7605,11 @@
       var i = team.indexOf(name);
       var p = Share.personOf(state.settings.people, name);
       // 한 사람 = 테두리 칸 2줄 (11/2 사장님): 번호 이름(일당) · A B C F · ✕ / 수정 전화 문자 일정
-      var row = document.createElement('div'); row.className = 'team-row team-card';
+      var row = document.createElement('div'); row.className = 'team-row team-card'; row.dataset.name = name;
       var main = document.createElement('div'); main.className = 'team-main';
       var t = document.createElement('div'); t.className = 'slist-name';
       t.appendChild(el2('span', 'team-no', String(shownAt + 1)));   // 지금 보이는 차례
-      t.appendChild(document.createTextNode(name));
+      t.appendChild(el2('span', 'team-nm', name));   // 🔍 찾을 때 맞은 글자를 칠한다
       // 이름 뒤에 일당 — 서영호(23). 없으면 회색 (일당?) — 모집 문자 대상이 안 된다
       var pay = el2('span', 'team-pay' + (p.pay ? '' : ' none'), p.pay ? '(' + p.pay + ')' : '(일당?)');
       pay.title = p.pay ? '일당 ' + p.pay + '만원' : '일당이 없으면 인건비 참고 합계에서 빠집니다 — [수정]에서 페이를 넣으세요';
@@ -7625,6 +7692,7 @@
       if (sub) row.appendChild(sub);   // 📒 작업내역은 칸 맨 아래
       box.appendChild(row);
     });
+    applyTeamFind();
   }
   /* 🔢 순서 빠르게 정하기 (11/2 사장님, 할 일 순서와 같은 방식) — 원하는 순서대로 탭하면 1, 2, 3 …, 다시 탭하면 빠진다.
      저장하면 안 누른 것은 누른 것 뒤에 지금 순서대로 붙는다. items = [{ key, label, sub }], onSave(키 순서) */

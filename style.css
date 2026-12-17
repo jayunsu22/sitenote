@@ -2224,3 +2224,20 @@ body.ps-open { overflow: hidden; }
 .nt-wl.on b { color: #1e3a8a; }
 .nt-wl.dis { border-color: #e2e8f0; background: #f8fafc; opacity: .75; }
 .nt-wl.dis b { color: #94a3b8; }
+
+/* 🔍 팀원 이름 찾기 (12/17) — 내려도 위에 붙어 있다 */
+.tf { position: sticky; top: 0; z-index: 30; margin: 0 -8px 10px; padding: 8px 8px; background: rgba(255,255,255,.97); border-bottom: 1px solid #e2e8f0; box-shadow: 0 4px 10px -6px rgba(15,23,42,.25); }
+.tf-in { display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; height: 46px; border: 2px solid #1d4ed8; border-radius: 14px; background: #fff; }
+.tf-ic { font-size: 18px; }
+.tf-in input { flex: 1; min-width: 0; border: 0; outline: 0; padding: 0; font-size: 17px; font-weight: 700; background: transparent; -webkit-appearance: none; appearance: none; }
+.tf-in input::-webkit-search-cancel-button { display: none; }
+.tf-x { flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 99px; background: #e2e8f0; color: #475569; font-weight: 900; }
+.tf-cho { display: flex; gap: 4px; margin-top: 8px; overflow-x: auto; scrollbar-width: none; }
+.tf-cho::-webkit-scrollbar { display: none; }
+.tf-cho button { flex: none; min-width: 32px; height: 34px; padding: 0 6px; border: 1.5px solid #cbd5e1; border-radius: 9px; background: #fff; font-size: 15px; font-weight: 800; color: #334155; }
+.tf-cho button.on { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.tf-cho button.no { opacity: .3; }
+.tf-cnt { margin-top: 6px; font-size: 12.5px; font-weight: 700; color: #1d4ed8; }
+.tf-cnt.none { color: #b91c1c; }
+#teamList [hidden] { display: none !important; }
+.team-nm mark { background: #fde68a; color: inherit; border-radius: 3px; padding: 0 1px; }

@@ -2394,6 +2394,28 @@
       return { name: n, pay: pay, days: dn, goal: goal, value: value, items: w.items, state: st, owner: owner };
     }).sort(function (a, b) { return b.value - a.value; });
   }
+  /* ---------- 🔍 팀원 이름 찾기 (2026-12-17 사장님: 67명이라 찾기 힘듦) ----------
+     글자 그대로 또는 초성으로 (ㄱㅈ → 고정욱, 고ㅈ 도 됨). 맞으면 [시작, 길이], 안 맞으면 null */
+  var CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  function choOf(ch) {
+    var k = String(ch || '').charCodeAt(0) - 0xAC00;
+    return k >= 0 && k < 11172 ? CHO.charAt(Math.floor(k / 588)) : String(ch || '');
+  }
+  function nameMatch(name, q) {
+    var n = str(name), w = str(q).replace(/\s+/g, '');
+    if (!w) return null;
+    var lo = n.toLowerCase(), wl = w.toLowerCase();
+    for (var i = 0; i + w.length <= n.length; i++) {
+      var ok = true;
+      for (var j = 0; j < w.length && ok; j++) {
+        var c = wl.charAt(j), t = lo.charAt(i + j);
+        ok = c === t || (CHO.indexOf(c) >= 0 && choOf(t) === c);
+      }
+      if (ok) return [i, w.length];
+    }
+    return null;
+  }
+
   /* ---------- 📢 공지 문자 (2026-12-11 사장님: 공지가 생기면 단체로) ----------
      받는 사람 묶음: 전체(현장 기간 동안 일하는 모두) + 일차별. 사장님 본인은 뺀다, 같은 사람은 한 번
      → [{ key: 'all' | 일차 번호, label, sub, names }] (사람 없는 날은 뺀다) */
@@ -3073,6 +3095,7 @@
     WORKER_KEY: WORKER_KEY,
     sceneLink: sceneLink,
     workerLink: workerLink,
+    choOf: choOf, nameMatch: nameMatch,
     DEFAULT_TASK_RULES: DEFAULT_TASK_RULES,
     normalizeTaskRules: normalizeTaskRules,
     autoTasks: autoTasks,
