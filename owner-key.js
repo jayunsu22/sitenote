@@ -40,6 +40,8 @@
     'crew-recruit',
     // 📋 결재함 · 업무일정표 (2026-11-03, n8n 업무일정표)
     'report',
+    // 새 모양 추가 (2026-12-23, n8n 모양_추가) — 사진으로 AI 그림 만들기·저장
+    'shape-draw', 'shape-save',
     // 현장 › 필름 › 📦 AS 박스 사진 글씨 읽기 (2026-10-31, n8n 현장관리_필름라벨)
     'film-label-read'
   ].forEach(function (p) { OWNER_PATHS[p] = true; });
