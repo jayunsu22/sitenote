@@ -533,6 +533,21 @@
     commit({ op: 'upsert', type: 'site', id: s.id, data: s });
     return s;
   }
+  /* 🤝 현장 넘기기 (2026-12-27) — 날짜·인원·업체 질문을 비우고 원래 값은 handover 에 둔다 (Share.handoverOf 설명) */
+  function handOverSite(id, to) {
+    var s = getSite(id), name = String(to == null ? '' : to).trim();
+    if (!s || !name || Share.handoverOf(s)) return null;
+    return updateSite(id, {
+      handover: { to: name, at: Share.todayIso(), date: String(s.date || ''), days: dayRows(s), half: Object.assign({}, s.half || {}), askStop: String(s.askStop || '') },
+      date: '', days: [{ date: '', staff: [] }], half: {}, askStop: Share.todayIso(), askSched: null
+    });
+  }
+  function undoHandOver(id) {
+    var s = getSite(id), h = s && Share.handoverOf(s);
+    if (!h) return null;
+    var days = Array.isArray(h.days) && h.days.length ? h.days : [{ date: String(h.date || ''), staff: [] }];
+    return updateSite(id, { handover: null, date: String(h.date || ''), days: days, half: h.half || {}, askStop: String(h.askStop || '') });
+  }
   // ---------- 일정: 인원 / 일차 / 준비 체크 ----------
   function dayRows(s) { return (s.days || []).map(function (d) { return { date: d.date, staff: d.staff.slice() }; }); }
   function addStaff(siteId, dayIndex, name) {
@@ -1104,7 +1119,7 @@
     clients: clients, getClient: getClient, addClient: addClient, updateClient: updateClient,
     renameClient: renameClient, reorderClients: reorderClients, deleteClient: deleteClient,
     trashList: trashList, restoreSite: restoreSite, missingFromServer: missingFromServer,
-    getSite: getSite, sitesOf: sitesOf, addSite: addSite, filmAskDefaults: filmAskDefaults, updateSite: updateSite, deleteSite: deleteSite, isBlankSite: isBlankSite, blankSitesOf: blankSitesOf,
+    getSite: getSite, sitesOf: sitesOf, addSite: addSite, filmAskDefaults: filmAskDefaults, updateSite: updateSite, handOverSite: handOverSite, undoHandOver: undoHandOver, deleteSite: deleteSite, isBlankSite: isBlankSite, blankSitesOf: blankSitesOf,
     setReviewAnswer: setReviewAnswer, toggleReviewTag: toggleReviewTag,
     renameReviewQuestion: renameReviewQuestion, moveReviewQuestion: moveReviewQuestion,
     addStaff: addStaff, removeStaff: removeStaff, setDays: setDays, addDay: addDay, removeDay: removeDay, setDayDate: setDayDate,

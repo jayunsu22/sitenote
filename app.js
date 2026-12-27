@@ -613,7 +613,8 @@
 
   // ---------- 메인: 현장 카드 ----------
   function cardSummary(s) {
-    var lines = [];
+    var lines = [], ho = Share.handoverOf(s);
+    if (ho) lines.push('🤝 ' + ho.to + '님께 넘김' + (Share.handoverDates(s) ? ' · ' + Share.handoverDates(s) : ''));
     var 시공 = Share.workSummary(s); // '9/18 (3일) 👤 2명'
     if (시공) lines.push('📅 ' + 시공);
     var as = Share.openServiceCount(s);   // 끝난 현장에 걸린 AS 를 잊지 않게
@@ -874,6 +875,63 @@
       toast('옮겼어요 — ' + Store.getClient(id).name);
       renderSite();
     });
+  }
+  /* 🤝 현장 넘기기 (2026-12-27 사장님: 넘길 사람 이름만 적게) — 이름을 적으면 내 일정·안내 문자에서 빠지고, 업체 담당자까지 든 글이 나온다.
+     그 글을 카톡(복사)·문자로 보낸다. 저절로 보내지는 않는다 */
+  function openHandover(siteId) {
+    var s = Store.getSite(siteId); if (!s) return;
+    var staff = [];
+    s.days.forEach(function (d) { if (d.date >= Share.todayIso()) (d.staff || []).forEach(function (n) { if (staff.indexOf(n) < 0) staff.push(n); }); });
+    var ok = function () {
+      var to = $('hoName').value.trim();
+      if (!to) { toast('넘길 사람 이름을 적어 주세요'); $('hoName').focus(); return; }
+      var cancelAsk = s.askSched && s.askSched.date >= Share.todayIso();
+      if (!Store.handOverSite(siteId, to)) return;
+      if (cancelAsk) reportPost({ action: 'askQueue', siteId: siteId, when: 'cancel' }).catch(function () { /* askStop 이라 서버도 안 묻는다 */ });
+      Store.flush().then(function (sent) { if (!sent) toast('폰에는 저장됐어요 — 인터넷이 되면 서버에도 올라가요'); });   // 안내 문자는 백업을 보고 나간다
+      renderSite();
+      openHandoverSend(siteId);
+    };
+    openModal('🤝 현장 넘기기',
+      '<div class="vs-lb">누구에게 넘기나요?</div><input type="text" id="hoName" placeholder="이름" autocomplete="off">' +
+      '<ul class="ho-list"><li>내 일정·할 일·안내 문자에서 빠져요</li><li>현장 정보는 그대로 남아요</li>' +
+      (staff.length ? '<li><b>' + esc(staff.join('·')) + '</b>님도 이 현장에서 빠져요. 직접 알려 주세요</li>' : '') + '</ul>',
+      [{ label: '취소', onClick: closeModal }, { label: '넘기기', cls: 'primary', onClick: ok }]);
+    $('hoName').onkeydown = function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) ok(); };
+    $('hoName').focus();
+  }
+  function openHandoverSend(siteId) {
+    var s = Store.getSite(siteId), h = s && Share.handoverOf(s); if (!h) return;
+    var phone = Share.personOf(state.settings.people || {}, h.to).phone;
+    openModal('🤝 ' + h.to + '님께 보내기', '<div class="vs-lb">보낼 내용 (고칠 수 있어요)</div><textarea id="hoText" class="vs-text" rows="13" data-no-stamp></textarea>', [
+      { label: '📋 복사 → 카톡', cls: 'vs-kakao', onClick: function () { var t = $('hoText').value; closeModal(); copyText(t, '복사했어요 — 카톡에 붙여 넣으세요'); } },
+      { label: '💬 문자 보내기', cls: 'primary', onClick: function () {
+        var t = $('hoText').value; closeModal();
+        location.href = Share.smsHref(phone, t, Share.isIosUA(navigator.userAgent)) || 'sms:?body=' + encodeURIComponent(t);   // 명단에 없는 사람이면 문자앱에서 고른다
+      } }]);
+    $('hoText').value = Share.handoverText(s, Store.getClient(s.clientId), { settings: state.settings,
+      quoteLink: s.quoteCode && !QuoteLink.is정산(s.quoteCode) ? QuoteLink.보기주소(s.quoteCode) : '' });
+  }
+  // 넘긴 현장 화면 맨 위 띠
+  function paintHandover(s) {
+    var h = Share.handoverOf(s); if (!h) return;
+    var bn = el2('div', 'handover-banner');
+    bn.appendChild(el2('b', '', '🤝 ' + h.to + '님께 넘긴 현장'));
+    bn.appendChild(el2('small', '', Share.shortDate(h.at) + '에 넘김' + (Share.handoverDates(s) ? ' · 시공일 ' + Share.handoverDates(s) : '')));
+    var bt = el2('div', 'ho-bt');
+    var phone = Share.personOf(state.settings.people || {}, h.to).phone;
+    if (phone) { var call = el2('a', 'btn-sm', '전화'); call.href = telHref(phone); bt.appendChild(call); }
+    var send = el2('button', 'btn-sm primary', '정보 보내기'); send.type = 'button';
+    send.onclick = function () { openHandoverSend(s.id); };
+    var undo = el2('button', 'btn-sm', '넘기기 취소'); undo.type = 'button';
+    undo.onclick = function () {
+      modalConfirm('넘기기 취소', '다시 내 현장으로 돌립니다. 시공일과 인원도 넘기기 전으로 돌아옵니다.', '돌리기').then(function (yes) {
+        if (!yes) return;
+        Store.undoHandOver(s.id); Store.flush(); renderSite(); toast('다시 내 현장이에요');
+      });
+    };
+    bt.appendChild(send); bt.appendChild(undo); bn.appendChild(bt);
+    $('siteFields').insertBefore(bn, $('siteFields').firstChild);
   }
   function renderCards() {
     var wrap = $('cards'); wrap.innerHTML = '';
@@ -1941,6 +1999,7 @@
     renderColorPicker(s);
     var wrap = $('siteFields'); wrap.innerHTML = '';
     paintHideState(s);
+    paintHandover(s);
     paintPhotoBtn(s);
     paintAskAuto();
     // 탭으로 나눈 현장 화면 (2026-09-24 B안). 칸이 한 줄로 길게 이어져 한눈에 안 들어와서
@@ -1975,7 +2034,9 @@
       var pane = TAB_OF_FIELD[f.key] || 'info';
       if (f.key === 'films') sec('film', 'stageSec', renderStageSection);   // 필름 단계 띠는 필름 줄 바로 위
       if (f.key === 'memo') sec('review', 'settleSec', renderSettleSection);   // 정산 내역은 메모 바로 위 (2026-10-26)
-      if (f.key === 'owners') sec('info', '', function (box) { var mv = el2('button', 'hidden-toggle pc-move', '다른 거래처로 옮기기'); mv.type = 'button'; mv.onclick = function () { moveSiteToClient(s.id); }; box.appendChild(mv); });
+      if (f.key === 'owners') sec('info', '', function (box) { var mv = el2('button', 'hidden-toggle pc-move', '다른 거래처로 옮기기'); mv.type = 'button'; mv.onclick = function () { moveSiteToClient(s.id); }; box.appendChild(mv);
+        if (Share.handoverOf(s)) return;
+        var ho = el2('button', 'hidden-toggle pc-move ho-open', '🤝 현장 넘기기'); ho.type = 'button'; ho.onclick = function () { openHandover(s.id); }; box.appendChild(ho); });
       panes[pane].appendChild(fieldRow(s, f));
       if (f.key === 'date') {                                                // 시공날짜 바로 아래 날짜별 인원
         sec('staff', 'daysSec', renderDaysSection);
@@ -2063,6 +2124,10 @@
       }
     }
     st.when = line; st.dday = dd;
+    if (Share.handoverOf(s)) {   // 🤝 넘긴 현장 — 준비할 게 없으니 빨간 점은 끄고(AS 만 남김), 날짜 자리엔 원래 시공일
+      ['info', 'staff', 'film', 'review'].forEach(function (k) { st[k].warn = false; });
+      if (!line) { st.d1 = Share.handoverDates(s).split(', ')[0] || '—'; st.d2 = '넘김'; }
+    }
     return st;
   }
   /* 📄 정산 견적서 자동 잇기 (11/17 사장님: 발행하면 기본으로 일정 앱에도 걸리게) — 현장을 열 때 그 현장업무의
@@ -7334,7 +7399,7 @@
     var b = $('btnAskAuto'); if (!b) return;
     var s = Store.getSite(currentSiteId), c = s && Store.getClient(s.clientId);
     var it = s ? Share.siteAskItems(s, state.settings) : { missing: [], checks: [] };
-    var base = !!(s && c && !Share.isPrivateClient(c) && ownerKeyOn() && (!s.date || s.date >= Share.todayIso()));
+    var base = !!(s && c && !Share.handoverOf(s) && !Share.isPrivateClient(c) && ownerKeyOn() && (!s.date || s.date >= Share.todayIso()));
     var stopped = base && !!String(s.askStop || '').trim();
     var show = base && !stopped && !!(it.missing.length || it.checks.length);
     var d = $('btnAskDate'), st = $('btnAskStop');

@@ -269,6 +269,7 @@
      아직 주문 안 한 줄 = 번호·필요량이 다 있고, orderedAt 이 없고, 지난 주문 기록(filmOrders)의 '번호 필요량' 조각과도 안 맞는 줄.
      조각 하나는 줄 하나만 지운다 (ps170 2롤 을 한 번 주문했는데 ps170 2롤 줄이 둘이면 하나는 새 것). 돌려주는 값 = 줄 번호들 */
   function filmPendingRows(site) {
+    if (handoverOf(site)) return [];   // 넘긴 현장은 우리가 주문하지 않는다
     var pieces = [];
     ((site && site.filmOrders) || []).forEach(function (o) {
       str(o && o.items).split(' · ').forEach(function (p) { p = str(p).replace(/\s+/g, ' ').toLowerCase(); if (p) pieces.push(p); });
@@ -402,6 +403,51 @@
     if (sc) lines.push('📷 현장사진(구역별): ' + sc);
     var wl = (keys || []).indexOf(WORKER_KEY) >= 0 ? workerLink(site) : '';
     return lines.join(ITEM_GAP) + (wl ? '\n\n\n🔗 기사접속: ' + wl : '');
+  }
+
+  /* 🤝 현장 넘기기 (2026-12-27 사장님) — 바쁠 때 현장을 통째로(돈도 그쪽이 받음) 다른 시공자에게 준다.
+     site.handover = { to 받는 사람, at 넘긴 날, date·days·half·askStop 넘기기 전 값 }. 시공날짜를 비워 달력·할 일·작업자 안내 문자에서
+     저절로 빠지고(모두 날짜를 본다), 나머지 칸은 그대로 남아 나중에 AS 가 와도 찾아볼 수 있다. 취소하면 넘기기 전 값으로 돌아간다 */
+  function handoverOf(site) {
+    var h = site && site.handover;
+    return h && typeof h === 'object' && str(h.to) ? h : null;
+  }
+  // 넘기기 전 날짜를 다시 넣은 현장 모습 (넘기기 전이면 그대로) — 보낼 글·카드 날짜에 쓴다
+  function handoverSite(site) {
+    var h = handoverOf(site);
+    return h ? Object.assign({}, site, { date: str(h.date), days: Array.isArray(h.days) ? h.days : [] }) : site;
+  }
+  function handoverDates(site) { return handoverOf(site) ? datesLine(handoverSite(site)) : ''; }
+  // 받는 사람에게 보낼 글 — 업체 담당자까지 전부. 우리 팀원 이름은 뺀다. opt = { settings, quoteLink }
+  function handoverText(site0, client, opt) {
+    var o = opt || {}, site = handoverSite(site0), has = {};
+    FIELDS.forEach(function (f) { if (f.key !== 'memo' && !isEmpty(site, f.key)) has[f.key] = true; });
+    var lines = ['[' + titleLine(site) + ']'];
+    var when = datesLine(site);
+    if (when) lines.push('📅 시공일: ' + when);
+    if (!has.address && navAddress(site)) lines.push('📍 주소: ' + navAddress(site));
+    var biz = client && !isPrivateClient(client) ? (contactsText(client) || (str(client.name) ? '업체 ' + str(client.name) : '')) : '';
+    if (biz) lines.push(biz);
+    if (str(site.memo)) lines.push('📝 메모\n' + str(site.memo));
+    if (has.films) {   // 필름은 필요량까지
+      lines.push('🎞 필름\n' + site.films.filter(function (r) { return r && str(r.code); }).map(function (r) {
+        return '- ' + [placeLine(r.place), str(r.code)].filter(Boolean).join(' ') + (str(r.qty) ? ' (' + str(r.qty) + ')' : '');
+      }).join('\n'));
+      delete has.films;
+    }
+    lines = lines.concat(infoLines(site, has));
+    if (!has.quoteUrl && str(o.quoteLink)) lines.push('📄 견적서: ' + str(o.quoteLink));
+    var colors = siliconeOf(site).colors;
+    if (colors.length) lines.push('🧴 실리콘 색: ' + colors.join(' · '));
+    var answers = normalizeChecks((o.settings || {}).checks).filter(function (c) { return str(c.text) && checkAnswer(site, c.id); })
+      .map(function (c) { return '- ' + checkText(c, site) + ' → ' + checkAnswer(site, c.id); });
+    if (answers.length) lines.push('✅ 업체 답\n' + answers.join('\n'));
+    var none = ['pwLobby', 'pwUnit', 'parking', 'toilet'].filter(function (k) { return isEmpty(site, k); }).map(function (k) { return ASK_LABEL[k]; });
+    if (none.length) lines.push('❓ 아직 모르는 것: ' + none.join(' · ') + ' (업체에 확인해 주세요)');
+    var sc = sceneLink(site), wl = workerLink(site);
+    if (sc) lines.push('📷 현장사진(구역별): ' + sc);
+    if (wl) lines.push('🔗 시공 품목 보기: ' + wl);
+    return lines.join(ITEM_GAP);
   }
 
   // ---------- 일정 (날짜별 인원·준비 상태) ----------
@@ -1220,7 +1266,9 @@
   // 많은데 예전에는 오름차순이라 최근 것이 맨 아래에 처박혔다.
   function sortSites(sites) {
     return sites.slice().sort(function (a, b) {
-      var da = str(a.date), db = str(b.date);
+      // 넘긴 현장은 날짜를 비웠어도 원래 시공일 자리에 (맨 위 '날짜 미정' 으로 올라오지 않게)
+      var keyOf = function (s) { var h = handoverOf(s); return str(s.date) || (h ? str(h.date) || str(h.at) : ''); };
+      var da = keyOf(a), db = keyOf(b);
       if (!da && db) return -1;
       if (da && !db) return 1;
       if (da !== db) return da > db ? -1 : 1;
@@ -1672,6 +1720,7 @@
      아직 다 안 골랐거나, 이미 '필름 주문' 단계 이상이거나, 같은 내용을 이미 보냈으면(site.filmOrderAsk) null */
   var ORDER_BUTTONS = 10;   // 주문처 담당자 전부 (n8n 카톡_알림 버튼 10개까지, 사장님 11/1)
   function filmOrderAsk(site, settings) {
+    if (handoverOf(site)) return null;
     var rows = ((site && site.films) || []).filter(function (r) { return r && str(r.code); });
     if (!rows.length || rows.some(function (r) { return !str(r.qty); }) || filmStageOf(site) >= 2) return null;
     var text = filmOrderSms(site, !!(settings && settings.smsSiteName));
@@ -1990,6 +2039,7 @@
   function privateCustomer(s) { return ownerRows(s && s.owners)[0] || { name: '', phone: '' }; }
   // 끝남 = 시공이 지났고 잔금까지 받음. 잔금을 안 받았으면 계속 진행 목록에 둔다
   function privateDone(s, today) {
+    if (handoverOf(s)) return true;   // 넘긴 현장은 받을 잔금이 없다
     var ds = daysOf(s).map(function (d) { return str(d.date); }).filter(isIsoDate).sort();
     var end = ds[ds.length - 1] || (isIsoDate(str(s.date)) ? str(s.date) : '');
     return !!end && end < today && (!!str(s.payDone) || sitePaidAny(s));
@@ -3193,6 +3243,7 @@
     shortDate: shortDate,
     buildQuestion: buildQuestion,
     buildShare: buildShare,
+    handoverOf: handoverOf, handoverSite: handoverSite, handoverDates: handoverDates, handoverText: handoverText,
     sortSites: sortSites,
     nextColor: nextColor,
     mergeQueue: mergeQueue,

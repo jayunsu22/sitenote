@@ -6,3 +6,4 @@
 - owner-key.js 는 songil 에도 복사본 — OWNER_PATHS 를 바꾸면 둘 다.
 - 앱 원본 데이터는 폰(localStorage)에 있고 Airtable 은 백업 — 서버에서 현장 칸을 바꿀 때는 n8n 우편함(site-fill)으로.
 - test/store.test.js 는 리눅스 node 에서 crypto.getRandomValues 가 없어 원래 실패한다.
+- 🤝 현장 넘기기(12/27 사장님): 바쁠 때 현장을 통째로(돈도 그쪽이 받음) 다른 시공자에게 줌. 현장 화면 [🤝 현장 넘기기] → 이름만 적으면 site.handover = { to, at, date, days, half, askStop } 에 원래 값을 두고 시공날짜·인원을 비움 → 달력·할 일·낮 12시 작업자 안내·업체 질문에서 저절로 빠짐(모두 날짜를 봄, n8n 은 안 고침). 정보는 그대로 남고 AS 도 그 현장에 접수. 보낼 글은 Share.handoverText(업체 담당자·메모·필름·견적서까지 전부, 우리 팀원 이름만 뺌), 카톡 복사/문자앱 — 저절로 안 보냄. [넘기기 취소]로 되돌림. 넘긴 현장인지는 꼭 Share.handoverOf 로 본다.
