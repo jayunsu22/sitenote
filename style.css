@@ -2280,3 +2280,5 @@ body.ps-open { overflow: hidden; }
 .handover-banner small { display: block; margin-top: 2px; font-size: 13px; color: #475569; }
 .ho-bt { display: flex; gap: 6px; margin-top: 10px; }
 .ho-bt .btn-sm { flex: 1; display: flex; align-items: center; justify-content: center; text-decoration: none; white-space: nowrap; }
+.ho-team { margin-top: 10px; max-height: 188px; overflow-y: auto; }
+.ho-team[hidden] { display: none; }

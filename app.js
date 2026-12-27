@@ -893,12 +893,29 @@
       openHandoverSend(siteId);
     };
     openModal('🤝 현장 넘기기',
-      '<div class="vs-lb">누구에게 넘기나요?</div><input type="text" id="hoName" placeholder="이름" autocomplete="off">' +
+      '<div class="vs-lb">누구에게 넘기나요?</div><input type="text" id="hoName" placeholder="아래에서 고르거나 직접 적기" autocomplete="off"><div class="vs-chips ho-team" id="hoTeam"></div>' +
       '<ul class="ho-list"><li>내 일정·할 일·안내 문자에서 빠져요</li><li>현장 정보는 그대로 남아요</li>' +
-      (staff.length ? '<li><b>' + esc(staff.join('·')) + '</b>님도 이 현장에서 빠져요. 직접 알려 주세요</li>' : '') + '</ul>',
+      '<li id="hoStaff" hidden></li></ul>',
       [{ label: '취소', onClick: closeModal }, { label: '넘기기', cls: 'primary', onClick: ok }]);
+    // 이름 칸 아래 팀원 (12/27 사장님: 눌러서 고르게) — 이 현장 사람 먼저, 나머지 가나다순. 적으면 걸러진다(초성 가능). 명단에 없는 사람은 그냥 적는다
+    var names = Share.teamSorted(state.settings.team || [], state.settings.people).filter(function (n) { return !Share.isOwnerName(n); });
+    names = staff.filter(function (n) { return names.indexOf(n) >= 0; }).concat(names.filter(function (n) { return staff.indexOf(n) < 0; }));
+    var paint = function (typed) {
+      var to = $('hoName').value.trim(), box = $('hoTeam'); box.innerHTML = '';
+      names.filter(function (n) { return !typed || !to || Share.nameMatch(n, to); }).forEach(function (n) {
+        var c = el2('button', 'vs-chip' + (n === to ? ' on' : ''), (n === to ? '✔ ' : '') + n); c.type = 'button';
+        c.onclick = function () { var y = box.scrollTop; $('hoName').value = n === $('hoName').value.trim() ? '' : n; paint(false); box.scrollTop = y; };
+        box.appendChild(c);
+      });
+      box.hidden = !box.children.length;
+      // 넘겨받는 사람은 '빠지는 사람' 에서 뺀다
+      var out = staff.filter(function (n) { return n !== to && !Share.isOwnerName(n); }), li = $('hoStaff');
+      li.hidden = !out.length;
+      li.innerHTML = '<b>' + esc(out.join('·')) + '</b>님은 이 현장에서 빠져요. 직접 알려 주세요';
+    };
+    $('hoName').oninput = function () { paint(true); };
     $('hoName').onkeydown = function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) ok(); };
-    $('hoName').focus();
+    paint(false);   // 커서는 안 넣는다 — 키보드가 올라오면 이름이 가려진다
   }
   function openHandoverSend(siteId) {
     var s = Store.getSite(siteId), h = s && Share.handoverOf(s); if (!h) return;
