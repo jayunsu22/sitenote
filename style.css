@@ -1822,8 +1822,6 @@ textarea { resize: vertical; line-height: 1.5; min-height: calc(6em + 22px); } /
 .pc-opt.on { border-color: #7c3aed; color: #7c3aed; background: #f5f3ff; }
 .pc-hit { margin-top: 6px; padding: 8px 10px; border: 1.5px solid #c7d2fe; border-radius: 10px; background: #eef2ff; font-size: 13px; }
 .pc-hitrow { display: block; width: 100%; margin-top: 4px; padding: 0; border: 0; background: none; color: #312e81; font-size: 13px; text-align: left; }
-.pc-card { background: var(--card); padding: 12px 14px; margin-bottom: 8px; }
-.pc-ct { font-size: 15px; font-weight: 900; }
 .pc-links { display: flex; gap: 6px; margin-top: 8px; }
 .pc-link { flex: 1; padding: 9px 0; border-radius: 10px; background: #eef2ff; color: #312e81; font-size: 14px; font-weight: 800; text-align: center; text-decoration: none; }
 .pc-ask { margin-top: 12px; padding: 10px 11px; border: 1.5px dashed #fdba74; border-radius: 12px; background: #fff7ed; font-size: 14px; }

@@ -246,3 +246,32 @@
 #viewSite .site-head .sh-scene-share span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #viewSite .site-head .sh-scene-share small { font-weight: 500; color: #047857; }
 #viewSite .site-head .sh-scene-share.on { border-style: solid; border-color: #a7f3d0; background: #ecfdf5; color: #047857; }
+
+/* 이름띠 카드 (2026-12-30 사장님이 셋 중 '가 · 이름띠' 고름) — 회색 바탕 위 흰 카드, 제목은 남색 띠. 못 받은 정보만 주황.
+   overflow:hidden 은 쓰지 않는다 — 칸 아래로 뜨는 고르기 목록이 잘린다. 대신 띠의 위 모서리를 둥글게 */
+#viewSite, #viewSite .site-fields, #viewSite .site-pane { background: #e4e9f0; }
+#viewSite > .topbar, #viewSite .site-head { background: #fff; }
+#viewSite .site-tabs { background: #e4e9f0; border-bottom: 0; padding: 8px 10px; }
+#viewSite .site-tab:not(.on) { background: #fff; }
+#viewSite .copy-more { background: #e4e9f0; }
+#viewSite .site-pane > .sec, #viewSite .pc-parts > .sec { margin: 6px 10px 16px; padding: 0 0 14px; border: 0 !important; border-radius: 14px; background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, .14); }
+#viewSite .pc-parts > .sec { margin-top: 14px; margin-bottom: 0; }
+#viewSite .pc-parts > .sec:last-child { margin-bottom: 8px; }
+#viewSite .site-pane > .sec > .sec-title, #viewSite .pc-parts > .sec > .sec-title {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0 0 8px; padding: 11px 16px; border-radius: 14px 14px 0 0; background: #22304a; color: #fff; font-size: 17px; font-weight: 800; line-height: 1.5; }
+#viewSite .site-pane > .sec > .sec-title .sec-hint { color: #c9d6ea; }
+#viewSite .part-sum { margin-left: auto; min-width: 0; color: #c9d6ea; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#viewSite .pc-parts > .part-need > .sec-title { background: #f59e0b; color: #2b1700; }
+#viewSite .pc-parts > .part-need .part-sum { color: #4a2a00; }
+#viewSite .site-pane > .part-manage > .sec-title { background: #cbd3de; color: #28323f; }
+#viewSite .part .frow:not(.ask-card) { border-bottom: 0; background: none; }
+#viewSite .part .frow.ask-card:last-child { border-bottom: 1.5px solid #e2e8f0; }
+#viewSite #stageSec > button { margin-left: 12px; }
+#viewSite .part .frow.ask-card { margin: 10px 14px; background: #fff; }
+#viewSite .part .frow.ask-card.st-ask { border-color: #f59e0b; }
+#viewSite .part-films .frow > .flabel, #viewSite .part-memo .frow > .flabel { color: var(--text); }
+#viewSite .part .chk-sec { margin: 0; padding: 0; border: 0; background: none; }
+#viewSite .pc-parts > .pc-card { padding: 0 16px 16px; }
+#viewSite .pc-parts > .pc-card > .sec-title { margin-left: -16px; margin-right: -16px; }
+#viewSite .pc-parts .pc-in, #viewSite .pc-parts .pc-opt { border-color: #cfd6de; }
+#viewSite .pc-parts .pc-ask { margin: 0; padding: 2px 16px 0; border: 0; background: none; }

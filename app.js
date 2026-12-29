@@ -788,9 +788,10 @@
   }
   // 현장 화면 위 고객 칸 — 이름·연락처·경로, 전화·문자, 시공 1주 전 못 받은 정보를 문자로
   function renderCustomerCard(box, siteId) {
-    var s = Store.getSite(siteId);
-    box.className = 'sec pc-card';
-    box.innerHTML = '';
+    var s = Store.getSite(siteId), outer = box;
+    outer.className = 'pc-parts'; outer.innerHTML = '';   // 고객 / 시공 전 못 받은 정보 — 이름띠 카드 둘 (12/30)
+    box = sitePart('cust', '고객'); box.classList.add('pc-card');
+    outer.appendChild(box);
     var rows = (s.owners || []).map(function (r) { return Object.assign({}, r); });
     if (!rows.length) rows = [{ name: '', role: '고객', phone: '' }];
     var line = function (key, label, type) {
@@ -800,7 +801,6 @@
       i.addEventListener('input', function () { rows[0][key] = i.value; Store.updateSite(siteId, { owners: rows.map(function (r) { return Object.assign({}, r); }) }); paintLinks(); });
       box.appendChild(i);
     };
-    box.appendChild(el2('div', 'pc-ct', '고객'));
     line('name', '이름');
     line('phone', '연락처', 'tel');
     box.appendChild(el2('label', 'pc-l', '카톡방 이름 (카톡에 보이는 그대로)'));
@@ -840,8 +840,9 @@
     if (s.date && s.date >= today && s.date <= Share.addDays(today, 7)) {
       var keys = ['pwLobby', 'pwUnit', 'parking', 'toilet'].filter(function (k) { return Share.isEmpty(s, k); });
       if (keys.length) {
+        var askPart = sitePart('need', '시공 전 못 받은 정보');
+        askPart.querySelector('.part-sum').textContent = keys.length + '개';
         var ask = el2('div', 'pc-ask');
-        ask.appendChild(el2('b', '', '시공 전 못 받은 정보'));
         ask.appendChild(el2('div', 'kk-v', keys.map(function (k) { return Kakao.FIELD_LABEL[k]; }).join(' · ')));
         var row = el2('div', 'pc-links');
         var q = el2('button', 'pc-askbtn', '문자로'); q.type = 'button';
@@ -850,11 +851,11 @@
         kk.onclick = function () { openCustomerKakao(siteId, keys, stat); };
         row.appendChild(q); row.appendChild(kk);
         ask.appendChild(row);
-        box.appendChild(ask);
+        askPart.appendChild(ask); outer.appendChild(askPart);
       }
     }
     var stat = el2('div', 'pc-kstat');
-    box.appendChild(stat);
+    (outer.lastChild.querySelector('.pc-ask') || box).appendChild(stat);
     customerKakaoWatch(siteId, stat);
   }
   // 💬 고객 카톡 (11/5): 노트북이 그 방에 보내고(이름이 정확히 같은 방만), 시공일까지 답장을 지켜본다. 결과는 site.kakaoLast
@@ -2119,21 +2120,34 @@
       var box = document.createElement('div'); box.className = 'sec'; if (id) box.id = id;
       panes[pane].appendChild(box); render(box, s.id);
     };
+    // 이름띠 카드 (12/30 사장님 '가 · 이름띠'): 제목 없는 칸들은 PART_OF_FIELD 대로 묶고, 제목 있는 구역(.sec)은 그 제목이 띠가 된다
+    var parts = {};
+    var part = function (pane, key) {
+      if (!parts[key]) { parts[key] = sitePart(key, PART_TITLE[key]); panes[pane].appendChild(parts[key]); }
+      return parts[key];
+    };
     Share.FIELDS.forEach(function (f) {
-      var pane = TAB_OF_FIELD[f.key] || 'info';
+      var pane = TAB_OF_FIELD[f.key] || 'info', partKey = PART_OF_FIELD[f.key] || 'gate';
       if (f.key === 'films') sec('film', 'stageSec', renderStageSection);   // 필름 단계 띠는 필름 줄 바로 위
       if (f.key === 'memo') sec('review', 'settleSec', renderSettleSection);   // 정산 내역은 메모 바로 위 (2026-10-26)
-      if (f.key === 'owners') sec('info', '', function (box) { var mv = el2('button', 'hidden-toggle pc-move', '다른 거래처로 옮기기'); mv.type = 'button'; mv.onclick = function () { moveSiteToClient(s.id); }; box.appendChild(mv);
-        if (Share.handoverOf(s)) return;
-        var ho = el2('button', 'hidden-toggle pc-move ho-open', '🤝 현장 넘기기'); ho.type = 'button'; ho.onclick = function () { openHandover(s.id); }; box.appendChild(ho); });
-      panes[pane].appendChild(fieldRow(s, f));
+      part(pane, partKey).appendChild(fieldRow(s, f));
       if (f.key === 'date') {                                                // 시공날짜 바로 아래 날짜별 인원
-        sec('staff', 'daysSec', renderDaysSection);
+        var days = document.createElement('div'); days.className = 'part-in'; days.id = 'daysSec';
+        parts.date.appendChild(days); renderDaysSection(days, s.id);
         sec('staff', 'extraSec', renderExtraSection);   // 추가작업 → 인원 (2026-10-26)
         sec('staff', '', renderContactSection);
       }
     });
-    sec('info', 'checkSec', renderCheckSection);   // 업체 확인 질문의 답 (2026-11-01) — 출입 칸 아래
+    var chk = document.createElement('div'); chk.id = 'checkSec';   // 업체 확인 질문의 답 (2026-11-01) — 출입 칸 아래
+    renderCheckSection(chk, s.id);
+    if (chk.firstChild) part('info', 'check').appendChild(chk);
+    // 옮기기·넘기기는 자주 안 써서 맨 아래로 (12/30)
+    var mv = el2('button', 'hidden-toggle pc-move', '다른 거래처로 옮기기'); mv.type = 'button'; mv.onclick = function () { moveSiteToClient(s.id); };
+    part('info', 'manage').appendChild(mv);
+    if (!Share.handoverOf(s)) {
+      var ho = el2('button', 'hidden-toggle pc-move ho-open', '🤝 현장 넘기기'); ho.type = 'button'; ho.onclick = function () { openHandover(s.id); };
+      parts.manage.appendChild(ho);
+    }
     sec('film', 'boxSec', renderBoxSection);       // AS 필름 박스 — 마지막 날 남긴 필름 (2026-10-31)
     sec('film', 'extraFilmSec', renderExtraSection);   // 추가작업 → 필름 (같은 내용, 필름 탭에서도)
     sec('film', '', renderSuppliesSection);     // 필름 바로 아래 부자재 (2026-10-05 한 탭으로 묶음)
@@ -2155,6 +2169,23 @@
     { key: 'review', label: '메모·후기' }
   ];
   var TAB_OF_FIELD = { date: 'staff', films: 'film', quoteUrl: 'review', photoUrl: 'review', memo: 'review' };
+  // 이름띠 카드 — 어느 칸이 어느 묶음에 들어가나 (12/30). 없는 칸은 출입 정보로
+  var PART_OF_FIELD = { name: 'place', owners: 'place', calRegion: 'place', date: 'date', startTime: 'work', note: 'work', films: 'films', quoteUrl: 'links', photoUrl: 'links', memo: 'memo' };
+  var PART_TITLE = { place: '현장 위치 · 담당자', gate: '출입 정보', work: '작업 안내', check: '시공 전 확인할 것', manage: '현장 옮기기 · 넘기기', date: '시공날짜 · 인원', films: '필름 · 시공위치', links: '견적서 · 사진 링크', memo: '메모' };
+  function sitePart(key, title) {
+    var d = el2('div', 'sec part part-' + key), h = el2('h3', 'sec-title', title);
+    h.appendChild(el2('span', 'part-sum'));
+    d.appendChild(h);
+    return d;
+  }
+  // 띠 오른쪽 짧은 요약 — 칸을 고칠 때마다 paintSiteStatus 가 다시 칠한다
+  function paintPartSums(s, client) {
+    var put = function (key, t) { var e = document.querySelector('#siteFields .part-' + key + ' > .sec-title > .part-sum'); if (e) e.textContent = t; };
+    var c = Share.privateCustomer(s), empty = INFO_ASK.filter(function (k) { return Share.isEmpty(s, k); }).length;
+    put('cust', [c.name, s.source ? s.source + (s.sourceBy ? '(' + s.sourceBy + ')' : '') : ''].filter(Boolean).join(' · '));
+    put('place', Share.calLabel(s, client) || '');
+    put('gate', empty ? empty + '칸 비었음' : '다 적음');
+  }
   var INFO_ASK = ['pwLobby', 'pwUnit', 'barrier', 'gate', 'carReg', 'parking', 'cargoEv', 'toilet'];   // 업자에게 물어볼 출입 칸
   var siteTab = 'info', siteTabFor = '';
   function pickSiteTab(key, scroll) {
@@ -2345,6 +2376,7 @@
       var b = document.querySelector('#siteTabs .tab-' + t.key);
       if (b) b.classList.toggle('warn', !!st[t.key].warn);
     });
+    paintPartSums(s, client);
   }
   Store.onChange(function () { if (!$('viewSite').hidden) paintSiteStatus(); });
 
