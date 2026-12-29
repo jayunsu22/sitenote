@@ -129,6 +129,7 @@
   function showView(id) {
     if (id !== 'viewOrder' && typeof chatAutoOff === 'function') chatAutoOff();   // 비서 화면을 나가면 마이크 끔
     ['viewMain', 'viewSite', 'viewSettings', 'viewSchedule', 'viewReviews', 'viewApprove', 'viewOrder'].forEach(function (v) { $(v).hidden = v !== id; });
+    if (id !== 'viewMain' && tabsAllOpen) { closeTabsAll(); renderTabsAll(); }
     window.scrollTo(0, 0);
   }
   // 앱을 다시 열 때 마지막에 본 화면(거래처/일정)으로 시작한다
@@ -144,6 +145,7 @@
     if (!cs.some(function (c) { return c.id === currentClientId; })) currentClientId = cs[0].id;
   }
   function selectClient(id) {
+    closeTabsAll();
     currentClientId = id;
     if (state.settings.lastTab !== id) Store.setSettings({ lastTab: id });
     renderMain();
@@ -166,31 +168,89 @@
   /* 거래처 한눈에 보기 (2026-10-18)
      탭이 옆으로 길어지면 가려진 업체를 찾느라 밀어야 한다. [▾] 를 누르면 전부 펼쳐
      한 번에 고른다. 고르면 다시 접힌다. 길게 누르면 탭과 같은 메뉴(이름·순서·삭제) */
-  var tabsAllOpen = false;
+  var tabsAllOpen = false, clientQ = '', oldClientsOpen = false;
+  function closeTabsAll() { tabsAllOpen = false; clientQ = ''; oldClientsOpen = false; }
   function renderTabsAll() {
     var box = $('tabsAll');
     var clients = Store.clients();
     $('btnAllTabs').textContent = tabsAllOpen ? '▴' : '▾';
     $('btnAllTabs').hidden = clients.length < 2;   // 한 곳뿐이면 펼칠 것도 없다
     box.hidden = !tabsAllOpen || clients.length < 2;
-    if (box.hidden) return;
-    box.innerHTML = '';
-    var head = document.createElement('div'); head.className = 'tabs-all-head';
-    head.textContent = '거래처 ' + clients.length + '곳 — 눌러서 바로 가기';
-    box.appendChild(head);
-    var grid = document.createElement('div'); grid.className = 'tabs-all-grid';
-    clients.forEach(function (c) {
-      var b = document.createElement('button'); b.type = 'button';
-      var tc2 = Share.tabColorOf(c);
-      b.className = 'tab-chip' + (tc2 >= 0 ? ' tabc-' + tc2 : '') + (c.id === currentClientId ? ' on' : '');
-      b.textContent = c.name;
-      b.onclick = function () { tabsAllOpen = false; selectClient(c.id); };
-      attachLongPress(b, function () { clientMenu(c.id); });
-      grid.appendChild(b);
-    });
-    box.appendChild(grid);
+    document.body.classList.toggle('tabs-all-open', !box.hidden);
+    if (box.hidden) { box.innerHTML = ''; return; }
+    // 찾기 칸은 한 번만 만든다 — 한글 입력 중에 다시 만들면 글자가 깨진다
+    if (!$('clientFindQ')) {
+      box.innerHTML = '';
+      var bar = el2('div', 'tf-in cf-in');
+      bar.appendChild(el2('span', 'tf-ic', '🔍'));
+      var inp = document.createElement('input'); inp.id = 'clientFindQ'; inp.type = 'search'; inp.autocomplete = 'off';
+      inp.placeholder = '거래처 찾기 (ㅂㅇ 처럼 초성도 돼요)'; inp.value = clientQ;
+      var x = el2('button', 'tf-x', '✕'); x.type = 'button'; x.id = 'clientFindX'; x.setAttribute('aria-label', '찾기 지우기');
+      inp.oninput = function () { clientQ = inp.value; box.scrollTop = 0; drawClientList(); };
+      inp.onkeydown = function (e) {   // 한 곳만 남았으면 [이동] 으로 바로 간다
+        if (e.key !== 'Enter' || e.isComposing) return;
+        var only = $('clientList').querySelectorAll('.cf-cell');
+        if (clientQ.trim() && only.length === 1) only[0].click();
+      };
+      x.onclick = function () { clientQ = inp.value = ''; drawClientList(); inp.focus(); };
+      bar.appendChild(inp); bar.appendChild(x);
+      box.appendChild(bar);
+      var list = el2('div'); list.id = 'clientList'; box.appendChild(list);
+      box.scrollTop = 0;
+    }
+    drawClientList();
   }
-  $('btnAllTabs').onclick = function () { tabsAllOpen = !tabsAllOpen; renderTabsAll(); };
+  // 최근 6곳 → 나머지 가나다순 → 지난 거래처(접힘). 찾는 글자가 있으면 지난 거래처까지 모두에서 찾는다 (2026-12-30)
+  function drawClientList() {
+    var list = $('clientList'); list.innerHTML = '';
+    var g = Share.clientGroups(Store.clients(), state.sites, Share.todayIso());
+    var q = clientQ.trim();
+    $('clientFindX').hidden = !clientQ;
+    var grid = function (rows, side) {
+      var wrap = el2('div', 'cf-grid');
+      rows.forEach(function (r) {
+        var c = r.client, tc = Share.tabColorOf(c), m = q ? Share.nameMatch(c.name, q) : null;
+        var b = el2('button', 'cf-cell' + (tc >= 0 ? ' tabc-' + tc : '') + (c.id === currentClientId ? ' on' : '')); b.type = 'button';
+        b.appendChild(el2('i', 'cf-dot'));
+        var nm = el2('span', 'cf-nm');
+        nm.innerHTML = m ? esc(c.name.slice(0, m[0])) + '<mark>' + esc(c.name.substr(m[0], m[1])) + '</mark>' + esc(c.name.slice(m[0] + m[1])) : esc(c.name);
+        b.appendChild(nm);
+        var t = side ? side(r) : '';
+        if (t) b.appendChild(el2('small', '', t));
+        b.onclick = function () { selectClient(c.id); };
+        attachLongPress(b, function () { clientMenu(c.id); });
+        wrap.appendChild(b);
+      });
+      list.appendChild(wrap);
+    };
+    var when = function (r) { return r.has ? Share.shortDate(r.last) : '현장 없음'; };
+    if (q) {
+      var hit = g.recent.concat(g.rest, g.old).filter(function (r) { return Share.nameMatch(r.client.name, q); });
+      list.appendChild(el2('div', 'tabs-all-head', hit.length ? '찾은 거래처 ' + hit.length + '곳' : '맞는 거래처가 없어요'));
+      grid(hit, function (r) { return g.old.indexOf(r) >= 0 ? '지난' : ''; });
+      return;
+    }
+    if (g.recent.length) { list.appendChild(el2('div', 'tabs-all-head', '최근 거래처')); grid(g.recent, when); }
+    if (g.rest.length) { list.appendChild(el2('div', 'tabs-all-head', '나머지 ' + g.rest.length + '곳 · 가나다순')); grid(g.rest); }
+    if (g.old.length) {
+      var o = el2('button', 'cf-old'); o.type = 'button'; o.setAttribute('aria-expanded', String(oldClientsOpen));
+      o.appendChild(el2('b', '', '지난 거래처 ' + g.old.length + '곳'));
+      o.appendChild(el2('small', '', '두 달 넘게 현장 없음'));
+      o.appendChild(el2('span', '', oldClientsOpen ? '▴' : '▾'));
+      o.onclick = function () { oldClientsOpen = !oldClientsOpen; drawClientList(); };
+      list.appendChild(o);
+      if (oldClientsOpen) grid(g.old, when);
+    }
+  }
+  $('btnAllTabs').onclick = function () { if (tabsAllOpen) closeTabsAll(); else tabsAllOpen = true; renderTabsAll(); };
+  /* 두 번 만들어진 목수친구들 하나 지우기 (2026-12-30 사장님 승인) — 이 폰에도 딸린 것이 하나도 없을 때만.
+     현장·사진·메모·견적이 하나라도 있으면 그대로 둔다 */
+  function dropEmptyDuplicate() {
+    var dup = Store.getClient('c_mvlzbhi1hzhht'), keep = Store.getClient('c_mv748xpwlubkf');
+    if (!dup || !keep || dup.name !== keep.name) return;
+    if (Store.sitesOf(dup.id).length || Store.photosOf(dup.id).length || (dup.notes || []).length || (dup.quoteCodes || []).length) return;
+    Store.deleteClient(dup.id);
+  }
   // 길게 누르기(500ms) — 탭 순서/이름/삭제 메뉴
   function attachLongPress(el, fn) {
     var t = null, moved = false;
@@ -9189,6 +9249,7 @@
   }
   // ---------- 시작 ----------
   registerMmsHook();
+  dropEmptyDuplicate();
   if (state.settings.backupKey && Store.pendingCount()) Store.flush();
   takeFills();
   refreshApproveCount();

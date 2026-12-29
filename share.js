@@ -2466,6 +2466,37 @@
     return null;
   }
 
+  /* ---------- 거래처 찾기 (2026-12-30 사장님: 거래처가 많아져서 찾기 힘듦) ----------
+     펼친 목록을 최근 6곳 · 나머지(가나다순) · 지난 거래처(두 달 넘게 현장 없음)로 나눈다.
+     마지막 날 = 현장을 새로 넣은 날과 시공한 날 중 늦은 것. 현장이 없으면 거래처를 만든 날(id 에 들어 있음).
+     앞으로 할 시공이 있거나 👤 개인고객이면 지난 거래처로 접지 않는다 → { recent, rest, old } 각각 [{ client, last }] */
+  function clientGroups(clients, sites, today) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(today), cut = isoOf(new Date(+m[1], +m[2] - 3, +m[3]));
+    var by = {};
+    (sites || []).forEach(function (s) { if (s && !s.deleted) (by[s.clientId] = by[s.clientId] || []).push(s); });
+    var dayOfMs = function (ms) { return ms > 1577836800000 && ms < 4102444800000 ? isoOf(new Date(ms)) : ''; };
+    var rows = (clients || []).map(function (c) {
+      var mine = by[c.id] || [], last = '', ahead = false;
+      mine.forEach(function (s) {
+        var ds = daysOf(s).map(function (d) { return str(d.date); }).filter(isIsoDate);
+        ds.concat(dayOfMs(Number(s.createdAt))).forEach(function (d) {
+          if (d > today) ahead = true; else if (d > last) last = d;
+        });
+      });
+      var made = /^c_([0-9a-z]{8})/.exec(str(c.id));
+      return { client: c, has: mine.length > 0, ahead: ahead, last: last || (made ? dayOfMs(parseInt(made[1], 36)) : '') };
+    });
+    var name = function (a, b) {
+      var x = str(a.client.name), y = str(b.client.name);
+      return (/^[a-z]/i.test(y) - /^[a-z]/i.test(x)) || x.localeCompare(y, 'ko');
+    };
+    var isOld = function (r) { return !r.ahead && !isPrivateClient(r.client) && r.last < cut; };
+    var recent = rows.filter(function (r) { return r.has && !isPrivateClient(r.client) && !isOld(r); })
+      .sort(function (a, b) { return a.last < b.last ? 1 : a.last > b.last ? -1 : 0; }).slice(0, 6);
+    var left = rows.filter(function (r) { return recent.indexOf(r) < 0; }).sort(name);
+    return { recent: recent, rest: left.filter(function (r) { return !isOld(r); }), old: left.filter(isOld) };
+  }
+
   /* ---------- 📢 공지 문자 (2026-12-11 사장님: 공지가 생기면 단체로) ----------
      받는 사람 묶음: 전체(현장 기간 동안 일하는 모두) + 일차별. 사장님 본인은 뺀다, 같은 사람은 한 번
      → [{ key: 'all' | 일차 번호, label, sub, names }] (사람 없는 날은 뺀다) */
@@ -3213,7 +3244,7 @@
     DEFAULT_QUESTIONS: DEFAULT_QUESTIONS,
     COLOR_COUNT: COLOR_COUNT,
     TAB_COLORS: TAB_COLORS,
-    tabColorOf: tabColorOf,
+    tabColorOf: tabColorOf, clientGroups: clientGroups,
     PHOTO_MAX_BYTES: PHOTO_MAX_BYTES,
     PHOTO_MAX_DIM: PHOTO_MAX_DIM,
     PHOTO_MIN_DIM: PHOTO_MIN_DIM,

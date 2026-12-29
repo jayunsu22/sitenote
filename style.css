@@ -68,10 +68,29 @@ textarea { resize: vertical; line-height: 1.5; min-height: calc(6em + 22px); } /
 .tabs-all { position: sticky; top: calc(52px + var(--tab-h)); z-index: 18; padding: 10px 12px 12px;
   background: #f1f5f9; border-bottom: 2px solid #94a3b8; box-shadow: 0 6px 12px rgba(15,23,42,0.08); }
 .tabs-all-head { margin-bottom: 8px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
-.tabs-all-grid { display: flex; flex-wrap: wrap; gap: 8px; }
-.tab-chip { padding: 9px 13px; border: 1.5px solid #cbd5e1; border-radius: 999px; background: #fff;
-  font-size: 14px; font-weight: 700; color: #334155; line-height: 1.2; }
-.tab-chip.on { background: #4fa3b8; border-color: #4fa3b8; color: #fff; }
+/* 거래처 찾기 (2026-12-30) — 검색칸 · 최근 · 가나다순 두 칸 · 지난 거래처. 길면 이 안에서 민다 */
+.tabs-all { max-height: calc(100vh - 52px - var(--tab-h)); max-height: calc(100dvh - 52px - var(--tab-h)); overflow-y: auto; overscroll-behavior: contain;
+  padding: 9px 12px calc(8px + env(safe-area-inset-bottom)); }
+.tabs-all .tabs-all-head { margin: 11px 2px 6px; font-size: 13px; color: #475569; }
+.tabs-all-open .fab, .tabs-all-open .aswBtn { display: none; }
+.cf-in { height: 44px; border: 1.5px solid #94a3b8; border-radius: 11px; }
+.cf-in:focus-within { border-color: var(--primary); }
+.cf-in input { font-size: 16px; font-weight: 600; }
+.cf-in input::placeholder { color: #64748b; font-weight: 400; }
+.cf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.cf-cell { display: flex; align-items: center; gap: 8px; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 9px;
+  background: #fff; color: var(--text); font-size: 14.5px; font-weight: 600; text-align: left; user-select: none; -webkit-user-select: none; }
+.cf-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--tc, #cbd5e1); }
+.cf-nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-nm mark { background: #fde047; color: #111827; border-radius: 3px; }
+.cf-cell:has(small) { gap: 6px; padding: 0 8px; font-size: 14px; letter-spacing: -0.3px; }
+.cf-cell small { flex: none; font-size: 12px; font-weight: 500; color: #64748b; }
+.cf-cell.on { background: var(--tc, #4fa3b8); border-color: var(--tc, #4fa3b8); color: #fff; }
+.cf-cell.on small { color: #fff; }
+.cf-cell.on .cf-dot { background: #fff; }
+.cf-old { display: flex; align-items: center; gap: 7px; width: 100%; height: 42px; margin: 9px 0 7px; padding: 0 13px; border: 0; border-radius: 9px;
+  background: #dbe2ea; color: #334155; font-size: 14.5px; }
+.cf-old small { flex: 1; font-size: 12.5px; color: #475569; text-align: left; }
 /* 거래처 탭 색 (2026-10-18) — 업체마다 골라서 탭·펼친 목록에 입힌다.
    --tc 진한 색(고른 탭 배경·밑줄), --tt 옅은 색(안 고른 탭 배경) */
 .tabc-0 { --tc: #e11d48; --tt: #ffe4e6; }   /* 빨강 */
@@ -88,12 +107,6 @@ textarea { resize: vertical; line-height: 1.5; min-height: calc(6em + 22px); } /
 .tab.tabc-0.active, .tab.tabc-1.active, .tab.tabc-2.active, .tab.tabc-3.active,
 .tab.tabc-4.active, .tab.tabc-5.active, .tab.tabc-6.active, .tab.tabc-7.active {
   background: var(--tc); color: #fff; box-shadow: none; }
-.tab-chip.tabc-0, .tab-chip.tabc-1, .tab-chip.tabc-2, .tab-chip.tabc-3,
-.tab-chip.tabc-4, .tab-chip.tabc-5, .tab-chip.tabc-6, .tab-chip.tabc-7 {
-  background: var(--tt); border-color: var(--tc); color: var(--tc); }
-.tab-chip.tabc-0.on, .tab-chip.tabc-1.on, .tab-chip.tabc-2.on, .tab-chip.tabc-3.on,
-.tab-chip.tabc-4.on, .tab-chip.tabc-5.on, .tab-chip.tabc-6.on, .tab-chip.tabc-7.on {
-  background: var(--tc); border-color: var(--tc); color: #fff; }
 /* 색 고르는 창 */
 .tabcolor-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
 .tabcolor { width: 46px; height: 46px; border-radius: 12px; border: 2px solid transparent; background: var(--tc); }
