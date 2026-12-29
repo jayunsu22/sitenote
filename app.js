@@ -7026,13 +7026,13 @@
     var save = function (patch) { s = Store.updateSite(s.id, patch) || s; refreshRowState(row, s, f.key); };
 
     if (Share.ASK_KEYS.indexOf(f.key) !== -1) {
-      // 칸마다 드롭다운 (2026-11-13 사장님) — 기본 '안 묻기', '❓ 업체에 묻기', 그 아래 설정에서 정한 목록, 직접 적기
-      var paintAsk = function () {
-        ctl.innerHTML = '';
-        var cur = Store.getSite(s.id) || s;
-        var st = askState(Share.fieldValue(cur, f.key), Share.askOn(cur, f.key));
-        row.classList.add('ask-card'); row.classList.remove('st-no', 'st-ask', 'st-val'); row.classList.add('st-' + st);
-        ctl.appendChild(askSelect(Share.fieldOpts(state.settings, f.key), Share.fieldValue(cur, f.key), Share.askOn(cur, f.key), f.label, function (kind, val) {
+      // 한 줄씩, 누르면 바로 아래로 목록이 펼쳐진다 (12/30 사장님 '가 · 목록')
+      row.className = 'ar'; row.innerHTML = '';
+      askRow(row, {
+        site: s.id, id: f.key, label: f.label, src: (s.fieldSrc || {})[f.key], share: cb,
+        opts: function () { return Share.fieldOpts(state.settings, f.key); },
+        cur: function () { return Share.fieldValue(Store.getSite(s.id) || s, f.key); },
+        set: function (kind, val) {
           var p = {}, now = Store.getSite(s.id) || s;
           var memo = f.type === 'select' && now[f.key] ? now[f.key].memo || '' : '';
           if (kind === 'val') p[f.key] = f.type === 'select' ? { v: val, memo: memo } : val;
@@ -7040,11 +7040,13 @@
           save(p);
           setAskOn(s.id, f.key, kind === 'ask');
           s = Store.getSite(s.id) || s;
-          paintAsk();
-          refreshRowState(row, s, f.key);
-        }));
-      };
-      paintAsk();
+          paintCopyPick();
+        },
+        keep: f.type === 'select' ? null : function (v) {
+          var all = Object.assign({}, state.settings.fieldOpts || {}); all[f.key] = Share.fieldOpts(state.settings, f.key).concat([v]);
+          Store.setSettings({ fieldOpts: all });
+        }
+      });
     } else if (f.type === 'date') {
       // 시공날짜: 달력 시트에서 여러 날을 고른다 (탭 = 넣기/빼기, 초기화). 칸에는 요약만 보여준다
       var db = document.createElement('button'); db.type = 'button'; db.className = 'date-btn';
@@ -8671,45 +8673,111 @@
   /* 칸마다 드롭다운 (2026-11-13 사장님: 따로 있던 '업체 확인' 칸이 헷갈린다 → 현장 칸에 바로).
      맨 위 '안 묻기'(기본) · '❓ 업체에 묻기' · 설정에서 정한 목록 · 지금 값 · '직접 적기…'.
      onPick(kind, 값) — kind: 'no' 안 묻기 · 'ask' 업체에 묻기 · 'val' 값 */
-  /* 3칸 버튼 (2026-11-30 사장님 B-2안: 드롭다운은 눌러서 골라야 해 불편) — [안 묻기] [❓ 업체에 묻기] [✏️ 적기].
-     적기: 설정에서 정한 목록이 있으면 바로 아래에 칩으로 펼치고, 없으면 바로 입력창. 적은 값은 버튼 아래 '→ 값'.
-     onPick(kind, 값) — kind: 'no' 안 묻기 · 'ask' 업체에 묻기 · 'val' 값. 줄 색(번호 기둥)은 askState 로 부른 쪽이 칠한다 */
-  function askState(cur, asked) { return cur ? 'val' : asked ? 'ask' : 'no'; }
-  function askSelect(opts, cur, asked, label, onPick) {
-    var st = askState(cur, asked);
-    var box = el2('div', 'ask-pick');
-    var seg = el2('div', 'ask-seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', label);
-    var list = (opts || []).filter(function (o) { return o && o !== cur; });
-    var panel = null, wb = null;
-    function typeIt() {
-      modalPrompt(label, cur || '').then(function (t) { t = String(t == null ? '' : t).trim(); if (t) onPick('val', t); });
+  /* 출입 칸·업체 확인 질문 한 줄 (2026-12-30 사장님 '가 · 목록'): 평소엔 '이름 | 답' 한 줄, 누르면 새 창 없이 바로 아래로 펼쳐진다.
+     펼친 목록은 어느 줄이든 똑같다 — 답변들 · ＋ 답변 추가 · 업체에 묻기 · 비워 두기 중 하나만. 고르면 접힌다. 한 번에 한 줄만 펼친다.
+     o = { site, id, label, src, stack(이름이 길어 답을 아랫줄에), share(공유 체크박스), opts(), cur(), set('val'|'ask'|'no', 값), keep(값) 다음 현장 목록에 넣기 }
+     답이 있던 줄을 묻기·비워 두기로 바꾸면 [되돌리기] 를 띄운다 — 예전 3칸 버튼은 잘못 누르면 비번이 말없이 지워졌다 */
+  var askOpen = null, askMine = {}, askUndoT = 0;
+  function askUndo(text, fn) {
+    var t = $('askUndo');
+    if (!t) { t = el2('div', 'ask-undo'); t.id = 'askUndo'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    var hide = function () { t.hidden = true; };
+    clearTimeout(askUndoT); t.innerHTML = ''; t.hidden = false;
+    t.appendChild(el2('span', '', text));
+    var b = el2('button', '', '되돌리기'); b.type = 'button'; b.onclick = function () { hide(); fn(); };
+    t.appendChild(b);
+    askUndoT = setTimeout(hide, 7000);
+  }
+  function askRow(row, o) {
+    var key = o.site + '|' + o.id, adding = false, raw = function () { return Store.getSite(o.site) || {}; };
+    var mine = askMine[key] = askMine[key] || [];   // 이 현장에서 적었던 답 — 다른 것을 골라도 단추로 남아 있어 다시 고를 수 있다
+    var asked = function () { return !o.cur() && Share.askOn(raw(), o.id); };
+    var remember = function (v) { if (v && o.opts().indexOf(v) === -1 && mine.indexOf(v) === -1) mine.push(v); };
+    var line = el2('button', 'ar-line' + (o.stack ? ' stack' : '')); line.type = 'button';
+    var body = el2('div', 'ar-body'), list = el2('div', 'ar-list');
+    list.setAttribute('role', 'group'); list.setAttribute('aria-label', o.label);
+    body.appendChild(list);
+    if (o.share) {   // 공유 체크박스는 접혀 있어도 화면(DOM)에 둔다 — [전체 선택] 이 .fcheck 를 찾아 켠다
+      var sw = el2('label', 'ar-share'); sw.appendChild(el2('span', '', '팀원에게 공유')); sw.appendChild(o.share); body.appendChild(sw);
     }
-    function openList() {
-      if (!list.length) { typeIt(); return; }
-      if (panel) { panel.remove(); panel = null; wb.setAttribute('aria-expanded', 'false'); return; }
-      panel = el2('div', 'ask-list');
-      list.forEach(function (o) { var c = el2('button', 'ask-chip', o); c.type = 'button'; c.onclick = function () { onPick('val', o); }; panel.appendChild(c); });
-      var h = el2('button', 'ask-chip pen', '직접 입력…'); h.type = 'button'; h.onclick = typeIt; panel.appendChild(h);
-      box.appendChild(panel); wb.setAttribute('aria-expanded', 'true');
+    row.appendChild(line); row.appendChild(body);
+    function paintLine() {
+      var v = o.cur();
+      row.classList.toggle('has', !!v);
+      line.innerHTML = '';
+      var nm = el2('span', 'ar-name', o.label);
+      if (o.src) nm.appendChild(el2('small', 'fsrc', o.src));
+      line.appendChild(nm);
+      line.appendChild(el2('span', 'ar-val' + (v ? '' : asked() ? ' ask' : ' none'), v || (asked() ? '업체에 묻기' : '비어 있음')));
+      if (o.share) line.appendChild(el2('small', 'ar-tag', '공유'));
+      line.appendChild(el2('i', 'ar-chev'));
     }
-    [['no', '안 묻기'], ['ask', '❓ 업체에 묻기'], ['val', '✏️ 적기']].forEach(function (x) {
-      var btn = el2('button', 'ask-b ' + x[0] + (st === x[0] ? ' on' : ''), x[1]); btn.type = 'button';
-      btn.setAttribute('aria-pressed', st === x[0] ? 'true' : 'false');
-      btn.onclick = function () {
-        if (x[0] === 'val') openList();
-        else if (st !== x[0]) onPick(x[0]);
+    function pick(kind, val) {
+      var was = o.cur(), at = raw(), wasRaw = at[o.id], wasChk = (at.checks || {})[o.id], isChk = !!o.stack;
+      remember(was);
+      o.set(kind, val);
+      askOpen = null; paint();
+      if (was && kind !== 'val') askUndo(o.stack ? '답을 뺐어요' : o.label + ' 답을 뺐어요', function () {
+        if (!Store.getSite(o.site)) return;
+        var p = {};
+        if (isChk) { p.checks = Object.assign({}, raw().checks || {}); p.checks[o.id] = wasChk; } else p[o.id] = wasRaw;
+        Store.updateSite(o.site, p); setAskOn(o.site, o.id, false);
+        if (document.body.contains(row)) paint(); else if (!$('viewSite').hidden && currentSiteId === o.site) renderSite();
+        paintCopyPick();
+      });
+    }
+    function item(text, kind, on, sub, fn) {
+      var b = el2('button', 'ar-opt ' + kind + (on ? ' on' : '')); b.type = 'button';
+      b.appendChild(el2('i', 'ar-dot', kind === 'plus' ? '+' : ''));
+      b.appendChild(el2('b', '', text));
+      if (sub) b.appendChild(el2('small', '', sub));
+      if (kind !== 'plus') b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.onclick = fn;
+      list.appendChild(b);
+    }
+    function writer() {
+      var w = el2('div', 'ar-write'), i = el2('input'), go = el2('button', '', '넣기'), k = null; i.type = 'text'; go.type = 'button';
+      i.autocomplete = 'off'; i.placeholder = /비번/.test(o.label) ? '예: 1234#' : '직접 적기'; i.setAttribute('aria-label', o.label + ' 답변 추가');
+      var done = function () {
+        var v = i.value.trim(); if (!v) { i.focus(); return; }
+        var save = k && k.querySelector('input').checked && o.opts().indexOf(v) === -1;
+        pick('val', v);
+        if (save) { o.keep(v); toast('다음 현장에도 이 답변이 나와요'); }
       };
-      seg.appendChild(btn);
-      if (x[0] === 'val') { wb = btn; if (list.length) btn.setAttribute('aria-expanded', 'false'); }
-    });
-    box.appendChild(seg);
-    if (cur) {
-      var ans = el2('button', 'ask-ans'); ans.type = 'button';
-      ans.appendChild(el2('span', 'v', '→ ' + cur)); ans.appendChild(el2('span', 'e', '고치기'));
-      ans.onclick = typeIt;
-      box.appendChild(ans);
+      // [넣기] 를 안 누르고 다른 곳을 눌러도 적은 글은 남긴다 — 여기서 목록을 다시 그리면 누르던 단추가 사라지므로 줄만 고친다
+      i.addEventListener('change', function () { var v = i.value.trim(); if (!v || v === o.cur()) return; remember(o.cur()); remember(v); o.set('val', v); paintLine(); });
+      i.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); done(); } });
+      go.onclick = done;
+      w.appendChild(i); w.appendChild(go);
+      if (o.keep && o.opts().length < 8) {
+        k = el2('label', 'ar-keep'); var c = el2('input'); c.type = 'checkbox'; k.appendChild(c); k.appendChild(document.createTextNode('다음 현장에서도 이 답변 보이기'));
+        w.appendChild(k);
+      }
+      list.appendChild(w);
+      return i;
     }
-    return box;
+    function paint() {
+      var on = askOpen === key, v = o.cur(), focus = null;
+      if (!on) adding = false;
+      paintLine();
+      row.classList.toggle('open', on); line.setAttribute('aria-expanded', on ? 'true' : 'false'); body.hidden = !on;
+      list.innerHTML = '';
+      if (!on) return;
+      remember(v);
+      o.opts().concat(mine.filter(function (x) { return o.opts().indexOf(x) === -1; })).forEach(function (x) { item(x, 'val', v === x, '', function () { pick('val', x); }); });
+      if (adding) focus = writer(); else item('답변 추가', 'plus', false, '', function () { adding = true; paint(); });
+      item('업체에 묻기', 'ask', asked(), '질문에 넣어 보냅니다', function () { pick('ask'); });
+      item('비워 두기', 'no', !v && !asked(), '묻지 않습니다', function () { pick('no'); });
+      if (focus) focus.focus();
+    }
+    row._askPaint = paint;
+    line.onclick = function () {
+      var y = line.getBoundingClientRect().top;
+      askOpen = askOpen === key ? null : key;
+      document.querySelectorAll('#siteFields .ar').forEach(function (r) { if (r._askPaint && (r === row || r.classList.contains('open'))) r._askPaint(); });
+      window.scrollBy(0, line.getBoundingClientRect().top - y);   // 위쪽 줄이 접혀도 누른 줄은 그 자리에
+    };
+    paint();
   }
   // 설정의 질문(문틀·겹치는 공정 …)도 출입 칸 아래에 같은 모양 한 줄씩 — 답은 site.checks[id]
   function renderCheckSection(box, siteId) {
@@ -8717,21 +8785,22 @@
     box.className = 'sec chk-sec';
     box.innerHTML = '';
     list.forEach(function (c) {
-      var row = el2('div', 'frow frow-wide chk-frow');   // 질문 글이 길어 드롭다운은 아래 줄로
-      var cb = el2('span', 'fcheck'); cb.style.visibility = 'hidden';
-      var label = el2('div', 'flabel', Share.checkText(c, s));
-      var a = (s.checks || {})[c.id];
-      if (a && a.src) label.appendChild(el2('small', 'fsrc', a.src));
-      var ctl = el2('div', 'fctl');
-      row.className += ' ask-card st-' + askState(Share.checkAnswer(s, c.id), Share.askOn(s, c.id));
-      ctl.appendChild(askSelect(c.opts, Share.checkAnswer(s, c.id), Share.askOn(s, c.id), Share.checkText(c, s), function (kind, val) {
-        var all = Object.assign({}, Store.getSite(siteId).checks || {});
-        if (kind === 'val') all[c.id] = { v: val, src: '' }; else delete all[c.id];
-        Store.updateSite(siteId, { checks: all });
-        setAskOn(siteId, c.id, kind === 'ask');
-        renderCheckSection(box, siteId);
-      }));
-      row.appendChild(cb); row.appendChild(label); row.appendChild(ctl);
+      var row = el2('div', 'ar');
+      askRow(row, {
+        site: siteId, id: c.id, label: Share.checkText(c, s), src: ((s.checks || {})[c.id] || {}).src, stack: true,
+        opts: function () { return (checksNow().filter(function (x) { return x.id === c.id; })[0] || c).opts || []; },
+        cur: function () { return Share.checkAnswer(Store.getSite(siteId), c.id); },
+        set: function (kind, val) {
+          var all = Object.assign({}, Store.getSite(siteId).checks || {});
+          if (kind === 'val') all[c.id] = { v: val, src: '' }; else delete all[c.id];
+          Store.updateSite(siteId, { checks: all });
+          setAskOn(siteId, c.id, kind === 'ask');
+        },
+        keep: function (v) {
+          var next = checksNow(); next.forEach(function (x) { if (x.id === c.id) x.opts = (x.opts || []).concat([v]); });
+          Store.setSettings({ checks: next });
+        }
+      });
       box.appendChild(row);
     });
   }
