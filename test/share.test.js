@@ -1594,5 +1594,20 @@ test('사장님(김정헌)이 직접 일하면 페이로 안 셈 — 사장님 �
   assert.deepStrictEqual([lp.quote, lp.material, lp.budget, lp.paid, lp.left, lp.own, lp.ownDays, lp.net, lp.total], [224, 51.5, 115, 96, 19, 25, 1, 27.5, 52.5]);
   console.log('  ✓ 내 근로소득·실제 이득·총이익 (11/14)');
 }
+
+console.log('calLabel (달력 뒤 이름)');
+test('거래처 고정값의 달력 뒤 이름을 지역 뒤에 붙인다', () => {
+  const c = { id: 'c1', calTag: '찬솔' };
+  assert.strictEqual(Share.calLabel(rgSite({ name: 'a b', calRegion: '김포' }), c), '김포(찬솔)');
+  assert.strictEqual(Share.calLabel(rgSite({ name: '인천 당하동 1084-2' }), c), '당하동(찬솔)', '지역을 비워둬도');
+  assert.strictEqual(Share.calLabel(rgSite({ name: 'a', calRegion: '김포(찬솔)' }), c), '김포(찬솔)', '손으로 적은 건 두 번 안 붙는다');
+  assert.strictEqual(Share.calLabel(rgSite({ name: 'a', calRegion: '김포' }), { calTag: '(찬솔)' }), '김포(찬솔)', '괄호째 적어도 같다');
+  assert.strictEqual(Share.calLabel(rgSite({ name: 'a', calRegion: '김포' }), { calTag: ' ' }), '김포');
+  assert.strictEqual(Share.calLabel(rgSite({ name: 'a', calRegion: '김포' }), null), '김포');
+  const a = rgSite({ id: 'a', clientId: 'c1', name: 'x', calRegion: '김포', days: [{ date: '2026-10-05', staff: [] }] });
+  const b = rgSite({ id: 'b', clientId: 'c2', name: 'y', calRegion: '김포', days: [{ date: '2026-10-05', staff: [] }] });
+  assert.deepStrictEqual(Share.dateRegions([a, b], [c]), { '2026-10-05': ['김포(찬솔)', '김포'] });
+  assert.ok(!Share.buildRecruitText(a).includes('찬솔'), '밴드 모집 글에는 업체 이름이 안 나간다');
+});
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -334,7 +334,7 @@
     $('fixedWrap').classList.toggle('open', fixedOpen);
     $('fixedBody').hidden = !fixedOpen;
     if (!fixedOpen) return;
-    ['filmPrice', 'laborPrice', 'quoteNote', 'siteNote'].forEach(function (k) {
+    ['calTag', 'filmPrice', 'laborPrice', 'quoteNote', 'siteNote'].forEach(function (k) {
       var el = document.querySelector('[data-fx="' + k + '"]');
       if (document.activeElement !== el) el.value = c[k] || '';
     });
@@ -487,7 +487,11 @@
     var inputs = $('contactList').querySelectorAll('.name'); if (inputs.length) inputs[inputs.length - 1].focus();
   };
   // ---------- 메인: 고정값 사진 (명함·단가표 등) ----------
+  // 가로폭에 꽉 차게 (12/30 사장님) — 작은 그림(400px)은 흐려서 원본으로 바꿔 끼운다. 한 번 읽은 원본은 그 거래처를 보는 동안 들고 있어 다시 그려도 안 깜빡인다
+  var photoFull = { clientId: '', urls: {} };
   function renderPhotos(c) {
+    if (photoFull.clientId !== c.id) photoFull = { clientId: c.id, urls: {} };
+    var urls = photoFull.urls;
     var wrap = $('photoList'); wrap.innerHTML = '';
     var photos = Store.photosOf(c.id);
     wrap.hidden = !photos.length;
@@ -499,7 +503,15 @@
       img.alt = p.name || '사진';
       img.loading = 'lazy';
       var small = p.thumb || p.dataUrl;
-      if (Share.isImageDataUrl(small)) img.src = small;
+      if (p.w > 0 && p.h > 0) { img.width = p.w; img.height = p.h; }   // 자리를 미리 잡아 화면이 안 밀리게
+      if (urls[p.id]) img.src = urls[p.id];
+      else {
+        if (Share.isImageDataUrl(small)) img.src = small;
+        Store.photoData(p.id).then(function (url) {
+          if (!Share.isImageDataUrl(url) || url === p.thumb) return;
+          urls[p.id] = url; img.src = url;
+        }).catch(function () { /* 작은 그림 그대로 */ });
+      }
       var cap = document.createElement('span');
       cap.className = 'photo-cap' + (p.name ? '' : ' empty');
       cap.textContent = p.name || '설명 없음';
@@ -1514,7 +1526,7 @@
   function renderScheduleCal() {
     var box = $('scheduleCal'); box.innerHTML = '';
     var counts = Share.dateCounts(state.sites);
-    var regions = Share.dateRegions(state.sites);
+    var regions = Share.dateRegions(state.sites, state.clients);
     var svcs = Share.dateServices(state.sites);   // AS 가 잡힌 날 — 날짜 옆에 빨간 !
     var staffs = Share.dateStaff(state.sites);   // 인원 보기 — 그날 나가는 사람 / 필요 인원
     if (calMode === 'week') {
@@ -1621,7 +1633,7 @@
     var g = Share.scheduleSites(state.sites, today, SCHEDULE_DAYS);
     var dup = Share.findOverlaps(state.sites);
     var counts = Share.dateCounts(state.sites);
-    var regions = Share.dateRegions(state.sites);
+    var regions = Share.dateRegions(state.sites, state.clients);
     var noDate = state.sites.filter(function (s) { return !Share.isIsoDate(s.date); }).length;
 
     // 고른 날에 바로 일정을 넣을 수 있게 한다 — 이 화면을 여는 큰 이유다.
@@ -6907,6 +6919,14 @@
   // 라벨 오른쪽 좁은 칸으로는 부족한 항목들 - 입력칸을 아래 줄로 내려 가로 폭을 꽉 채운다
   var WIDE_TYPES = { multiline: 1, films: 1, link: 1, contacts: 1 };
 
+  // 달력지역 칸: 비워두면 뜰 지역은 흐린 글로, 달력에 실제로 뜰 글(뒤 이름까지)은 칸 아래에 (12/30)
+  function paintCalRegion(inp, s) {
+    var auto = Share.autoRegion(s), c = Store.getClient(s.clientId), prev = inp.parentNode && inp.parentNode.querySelector('.cal-prev');
+    inp.placeholder = auto ? '비워두면 ' + auto : '예: 인천 송도동';
+    if (!prev) return;
+    var t = Share.calLabel(s, c);
+    prev.textContent = c && String(c.calTag || '').trim() && t ? '달력에는 ' + t : '';
+  }
   function fieldRow(s, f) {
     var row = document.createElement('div');
     // 긴 글·여러 칸이 들어가는 항목(메모, 필름/시공위치, 사진 링크)은 입력칸을
@@ -7016,22 +7036,20 @@
       if (f.key === 'name') inp.placeholder = '현장명 (예: 군포 우륵아파트 704동 606호 30평)';
       else if (f.key === 'calRegion') {
         // 비워두면 현장명에서 뽑은 게 뜬다. 뭐가 뜰지 미리 보여줘야 적을지 말지 안다
-        var 자동 = Share.autoRegion(s);
-        inp.placeholder = 자동 ? '비워두면 ' + 자동 : '예: 인천 송도동';
+        paintCalRegion(inp, s);
       } else inp.placeholder = f.placeholder || '';
       inp.addEventListener('input', function () {
         var p = {}; p[f.key] = inp.value; save(p);
         // 현장명을 고치면 달력지역의 '비워두면 OO' 도 따라 바뀐다
         if (f.key === 'name') {
           var rg = document.querySelector('#siteFields input[data-k="calRegion"]');
-          if (rg) {
-            var a = Share.autoRegion(Store.getSite(s.id) || s);
-            rg.placeholder = a ? '비워두면 ' + a : '예: 인천 송도동';
-          }
+          if (rg) paintCalRegion(rg, Store.getSite(s.id) || s);
         }
+        if (f.key === 'calRegion') paintCalRegion(inp, Store.getSite(s.id) || s);
       });
       if (f.key === 'calRegion') inp.dataset.k = 'calRegion';
       ctl.appendChild(inp);
+      if (f.key === 'calRegion') { ctl.appendChild(el2('div', 'cal-prev')); paintCalRegion(inp, s); }
     } else if (f.type === 'select') {
       var box2 = document.createElement('div'); box2.className = 'sel-row';
       var sel = document.createElement('select');

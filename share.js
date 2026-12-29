@@ -565,12 +565,21 @@
   function regionOf(site) {
     return str(site && site.calRegion).trim() || autoRegion(site);
   }
-  // 날짜별 시공지역 { 'YYYY-MM-DD': ['당하동','부평구'] } — 같은 동네는 한 번만
-  function dateRegions(sites) {
-    var out = {}, seen = {};
+  // 달력에 뜨는 글 — 지역 뒤에 거래처 고정값의 '달력 뒤 이름' 을 붙인다: '김포' → '김포(찬솔)' (12/30 사장님).
+  // 달력지역 칸에 괄호를 직접 적은 현장은 적은 그대로. 밴드 모집 글(regionOf)에는 업체 이름이 안 나간다
+  function calLabel(site, client) {
+    // 지역을 못 뽑는 현장(상호만 적은 '룩스디자인' 등)은 현장명 앞부분으로 — 숫자만 뜨면 어느 현장인지 모른다 (12/9 사장님)
+    var r = regionOf(site) || str(site && site.name).trim().split(/\s+/)[0].slice(0, 6);
+    var tag = str(client && client.calTag).replace(/[()（）]/g, '').trim();
+    if (!r || !tag || r === tag || /[(（]/.test(r)) return r;
+    return r + '(' + tag + ')';
+  }
+  // 날짜별 시공지역 { 'YYYY-MM-DD': ['당하동','부평구(찬솔)'] } — 같은 글은 한 번만
+  function dateRegions(sites, clients) {
+    var out = {}, seen = {}, byId = {};
+    (clients || []).forEach(function (c) { if (c) byId[c.id] = c; });
     (sites || []).forEach(function (s) {
-      // 지역을 못 뽑는 현장(상호만 적은 '룩스디자인' 등)은 현장명 앞부분으로 — 숫자만 뜨면 어느 현장인지 모른다 (12/9 사장님)
-      var r = regionOf(s) || str(s && s.name).trim().split(/\s+/)[0].slice(0, 6);
+      var r = calLabel(s, byId[s && s.clientId]);
       if (!r) return;
       // 현장 날짜 + AS 날짜. AS 도 그 현장 동네로 가는 일이다
       daysOf(s).map(function (d) { return str(d.date); })
@@ -3287,6 +3296,7 @@
     dateCounts: dateCounts,
     autoRegion: autoRegion,
     regionOf: regionOf,
+    calLabel: calLabel,
     dateRegions: dateRegions,
     siteSchedule: siteSchedule,
     scheduleSites: scheduleSites,
