@@ -222,8 +222,14 @@
    overflow:hidden 은 쓰지 않는다 — 칸 아래로 뜨는 고르기 목록이 잘린다. 대신 띠의 위 모서리를 둥글게 */
 #viewSite, #viewSite .site-fields, #viewSite .site-pane { background: #e4e9f0; }
 #viewSite > .topbar, #viewSite .site-head { background: #fff; }
-#viewSite .site-tabs { background: #e4e9f0; border-bottom: 0; padding: 8px 10px; }
-#viewSite .site-tab:not(.on) { background: #fff; }
+/* 탭마다 다른 색 (12/30 사장님 '다 · 탭마다 색') — 평소엔 옅게, 고른 탭은 같은 색으로 진하게 */
+#viewSite .site-tabs { background: #fff; border-bottom: 1px solid #d4dae2; padding: 8px 10px; }
+#viewSite .site-tab { --c: #174ea9; --l: #d6e5fd; background: var(--l); color: var(--c); }
+#viewSite .site-tab.tab-staff { --c: #0b665f; --l: #cdeee8; }
+#viewSite .site-tab.tab-film { --c: #6d3fd1; --l: #e4dafc; }
+#viewSite .site-tab.tab-etc { --c: #a14a00; --l: #ffe0ba; }
+#viewSite .site-tab.tab-review { --c: #a92c49; --l: #fbd5dd; }
+#viewSite .site-tab.on { background: var(--c); color: #fff; }
 #viewSite .copy-more { background: #e4e9f0; }
 #viewSite .site-pane > .sec, #viewSite .pc-parts > .sec { margin: 6px 10px 16px; padding: 0 0 14px; border: 0 !important; border-radius: 14px; background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, .14); }
 #viewSite .pc-parts > .sec { margin-top: 14px; margin-bottom: 0; }
