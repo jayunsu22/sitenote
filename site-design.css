@@ -340,3 +340,11 @@
 .vd-yt { display: inline-block; margin: 0 14px 13px; text-decoration: none; }
 /* 탭이 여섯 개라 좁은 폰에서는 글자를 조금 줄이고 빨간 점은 모서리에 */
 @media (max-width: 430px) { #viewSite .site-tab { position: relative; font-size: 12px; letter-spacing: -.05em; padding: 0 2px; } #viewSite .site-tab .tab-dot { position: absolute; top: 4px; right: 4px; margin: 0; } }
+#viewSite .vd-two { display: flex; gap: 8px; padding: 0 16px 10px; }
+#viewSite .vd-two .btn-sm { flex: 1; min-height: 48px; font-size: 14.5px; }
+#viewSite .vd-two .btn-sm:disabled { opacity: .5; }
+#viewSite .vd-sub2 { padding: 4px 16px 6px; color: var(--muted); font-size: 14px; font-weight: 600; }
+#viewSite .vd-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0 16px 12px; }
+#viewSite .vd-grid button { aspect-ratio: 1; padding: 0; border: 0; border-radius: 8px; background: #e9edf2; overflow: hidden; }
+#viewSite .vd-grid img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#viewSite .vd-yt2 { display: inline-flex; align-items: center; min-height: 44px; margin: 0 0 8px 16px; padding: 0 12px; text-decoration: none; }

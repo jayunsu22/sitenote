@@ -33,4 +33,8 @@ assert.deepStrictEqual(Store.getSite(s.id).video.finishes, ['도배', '바닥'])
 assert.strictEqual(Store.isBlankSite(Object.assign({}, Store.addSite(c.id), { video: {} })), false);
 assert.strictEqual(Video.collect(Store.state.sites, -1).length, 1);
 assert.strictEqual(Video.linkOf('javascript:alert(1)'), '');
+// 유튜브 주소, 내려받는 파일 이름
+assert.ok(Video.isYoutube('https://youtu.be/abc') && Video.isYoutube('https://m.youtube.com/watch?v=a') && !Video.isYoutube('https://youtube.com.evil.kr/a'));
+assert.strictEqual(Video.pickUrl('영상 https://youtu.be/abc 입니다'), 'https://youtu.be/abc');
+assert.strictEqual(Video.fileName({ mine: true, 구역: '끝난 뒤' }, 0, '2026-12-31'), 'video_261231_3after_01.jpg');
 console.log('video ok');

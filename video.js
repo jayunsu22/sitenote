@@ -1,7 +1,8 @@
 /* 🎬 현장 영상 (2026-12-31 사장님: 현장별로 영상을 한곳에서 관리) — 현장 화면 '영상' 탭과 #videos 모아보기.
    영상 순서는 사장님이 정한 그대로: 1 섬세한손길 소개 → 2 현장 소개·주의사항 → 3 핵심구역 전후, 전체 전후.
    값은 site.video 한 칸(현장과 함께 백업됨), 소개 글은 모든 현장이 같이 쓰는 settings.videoIntro.
-   영상 파일은 폰 갤러리에 둔다 — 여기는 무엇을 찍었는지만 적는다.
+   사진은 시공사진과 같은 서버(n8n photo-share → 에어테이블)에 올린다. 다만 코드는 따로(site.video.photoCode) —
+   업체에 보내는 시공사진 링크에 영상용 사진이 섞이지 않게. 영상 파일은 사장님이 PC 에 따로 저장한다 (12/31).
    대본에는 현장명·동호수를 넣지 않는다 (유튜브에 나가는 글이라 지역만). */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -31,7 +32,7 @@
     return {
       stage: Math.max(0, Math.min(STAGES.length - 1, Math.floor(Number(v.stage) || 0))),
       finishes: FINISHES.map(function (f) { return f.key; }).filter(function (k) { return Array.isArray(v.finishes) && v.finishes.indexOf(k) !== -1; }),
-      work: String(v.work || ''), care: String(v.care || ''), url: String(v.url || ''), done: done, spots: spots
+      work: String(v.work || ''), care: String(v.care || ''), url: String(v.url || ''), photoCode: /^[A-Z0-9]{10}$/.test(v.photoCode) ? v.photoCode : '', done: done, spots: spots
     };
   }
   function used(site) { return !!(site && isObj(site.video)); }
@@ -104,6 +105,10 @@
       });
   }
   function linkOf(url) { return /^https?:\/\/[^\s"'<>]+$/i.test(str(url)) ? str(url) : ''; }
+
+  function isYoutube(url) { return /^https?:\/\/((www|m)\.)?(youtube\.com|youtu\.be)\//i.test(str(url)); }
+  // 카톡·유튜브에서 복사하면 앞뒤에 글이 붙어 오기도 한다 — 주소만 꺼낸다
+  function pickUrl(t) { var m = /https?:\/\/[^\s"'<>]+/i.exec(str(t)); return m ? m[0] : str(t); }
 
   // ---------- 화면 ----------
   var d = null;   // app.js 가 넣어 주는 것: Store, Share, toast, copyText, modalConfirm, go, openTab, clientName
@@ -209,6 +214,130 @@
       drawSpots(box, id); drawShots(document.getElementById('vdShots'), id);
     }));
   }
+  /* ---------- 사진 (2026-12-31 사장님: 편집하려면 내려받을 수 있어야) ---------- */
+  var API = 'https://primary-production-a6fa.up.railway.app/webhook/';
+  var PHASES = ['붙이기 전', '작업 중', '끝난 뒤'];
+  var media = {};   // 현장id → { list, at, err, loading } — 사진 주소는 두어 시간 뒤 끊겨서 저장하지 않는다
+  var phase = 0, busy = '';
+  function mediaBox(id) { var b = document.getElementById('vdMedia'); return b && b.dataset.site === id ? b : null; }
+  function redrawMedia(id) { var b = mediaBox(id); if (b) drawMedia(b, id); }
+  function newCode() {
+    var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = new Uint8Array(10); crypto.getRandomValues(r);
+    return Array.prototype.map.call(r, function (n) { return a[n % a.length]; }).join('');
+  }
+  function fetchList(code) {
+    if (!code) return Promise.resolve([]);
+    return fetch(API + 'photo-share?code=' + encodeURIComponent(code) + '&_t=' + Date.now())
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (x) { return (x && x.사진) || []; });
+  }
+  // 영상용 사진 + 이미 찍어 둔 시공사진(업체 공유용, 여기서는 받기만)
+  function loadPhotos(id) {
+    var s = d.Store.getSite(id); if (!s) return Promise.resolve([]);
+    var m = media[id] = media[id] || {}; m.loading = true; redrawMedia(id);
+    return Promise.all([fetchList(get(id).photoCode), fetchList(s.photoShare)]).then(function (r) {
+      m.list = r[0].map(function (p) { return Object.assign({ mine: true }, p); }).concat(r[1]); m.at = Date.now(); m.err = false;
+    }).catch(function () { m.err = true; }).then(function () { m.loading = false; redrawMedia(id); return m.list || []; });
+  }
+  // 영상 탭을 열었을 때만 사진 목록을 받는다
+  function opened(id) {
+    var s = d.Store.getSite(id), m = media[id];
+    if (!s || (m && (m.loading || (m.at && Date.now() - m.at < 600000)))) return;
+    if (get(id).photoCode || s.photoShare) loadPhotos(id);
+  }
+  function shrink(file) {   // 긴 변 1920px — 1080p 영상에 꽉 차는 크기
+    return new Promise(function (ok, no) {
+      var u = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var k = Math.min(1, 1920 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', 0.88));
+      };
+      img.onerror = function () { URL.revokeObjectURL(u); no(new Error('사진을 읽지 못했습니다')); };
+      img.src = u;
+    });
+  }
+  function upload(id, files) {
+    files = Array.prototype.slice.call(files || []); if (!files.length || busy) return;
+    var zone = PHASES[phase], code = get(id).photoCode, fail = 0;
+    if (!code) { code = newCode(); save(id, function (x) { x.photoCode = code; }); }
+    var name = d.Share.titleLine(d.Store.getSite(id)) + ' (영상용)';
+    files.reduce(function (p, f, i) {
+      return p.then(function () { busy = '올리는 중 ' + (i + 1) + '/' + files.length; redrawMedia(id); return shrink(f); }).then(function (data) {
+        return fetch(API + 'photo-share-upload', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 코드: code, 현장명: name, 구역: zone, 순서: Date.now(), 파일명: 'video_' + Date.now() + '.jpg', 이미지: data }) });
+      }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); }).catch(function () { fail++; });
+    }, Promise.resolve()).then(function () {
+      busy = ''; d.toast(fail ? fail + '장은 못 올렸어요. 인터넷을 확인하고 다시 올려 주세요' : zone + ' 사진 ' + files.length + '장 올렸어요'); return loadPhotos(id);
+    });
+  }
+  function saveBlob(blob, name) {
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+  }
+  // 파일 이름은 영문 — 크롬이 한글 이름을 'download' 로 바꾼다. 1 붙이기 전, 2 작업 중, 3 끝난 뒤, 0 시공사진
+  function fileName(p, i, iso) {
+    var k = p.mine ? PHASES.indexOf(p.구역) + 1 : 0, n = String(i + 1);
+    return 'video_' + String(iso || '').replace(/-/g, '').slice(2) + '_' + (['site', '1before', '2work', '3after'][k]) + '_' + (n.length < 2 ? '0' + n : n) + '.jpg';
+  }
+  function download(id, picked) {
+    if (busy) return;
+    busy = '내려받는 중'; redrawMedia(id);
+    var ok = 0, fail = 0, iso = (d.Store.getSite(id) || {}).date || d.Share.todayIso();
+    // 사진 주소는 시간이 지나면 끊기므로 받기 직전에 목록을 새로 받는다
+    loadPhotos(id).then(function (list) {
+      if (media[id].err) throw new Error('list');
+      var want = list.map(function (p, i) { return { p: p, i: i }; }).filter(function (x) { return !picked || x.p.id === picked; });
+      return want.reduce(function (pr, x, n) {
+        return pr.then(function () { busy = '내려받는 중 ' + (n + 1) + '/' + want.length; redrawMedia(id); return fetch(x.p.url); })
+          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+          .then(function (b) { saveBlob(b, fileName(x.p, x.i, iso)); ok++; return new Promise(function (go) { setTimeout(go, 450); }); })   // 몰리면 크롬이 일부를 버린다
+          .catch(function () { fail++; });
+      }, Promise.resolve());
+    }).then(function () { d.toast(ok + '장 저장했어요 (다운로드 폴더)' + (fail ? ', ' + fail + '장은 실패' : '')); }, function () { d.toast('사진 목록을 못 받았어요. 잠시 뒤 다시 눌러 주세요'); })
+      .then(function () { busy = ''; redrawMedia(id); });
+  }
+  function removePhoto(id, p) {
+    d.modalConfirm('사진 지우기', '이 사진을 앱에서 지웁니다. 되돌릴 수 없어요.', '지우기').then(function (yes) {
+      if (!yes) return;
+      fetch(API + 'photo-share-delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id }) })
+        .then(function (r) { if (!r.ok) throw new Error(); d.toast('지웠어요'); return loadPhotos(id); }).catch(function () { d.toast('지우지 못했어요'); });
+    });
+  }
+  function drawMedia(box, id) {
+    box.dataset.site = id;
+    var v = get(id), m = media[id] || {}, list = m.list || [];
+    title(box, '사진', list.length ? list.length + '장' : '');
+    var chips = el('div', 'vd-chips');
+    PHASES.forEach(function (t, i) {
+      var b = btn('chip pick' + (phase === i ? ' on' : ''), t, function () { phase = i; drawMedia(box, id); }); b.setAttribute('aria-pressed', phase === i); chips.appendChild(b);
+    });
+    box.appendChild(chips);
+    var inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.hidden = true;
+    inp.onchange = function () { upload(id, inp.files); };
+    var row = el('div', 'vd-two'), up = btn('btn-sm', busy || '사진 올리기', function () { inp.click(); });
+    var dn = btn('btn-sm', '모두 내려받기', function () { download(id); });
+    up.disabled = !!busy; dn.disabled = !!busy || !list.length;
+    row.appendChild(up); row.appendChild(dn); box.appendChild(row); box.appendChild(inp);
+    if (m.err) box.appendChild(btn('btn-sm vd-add', '사진을 못 불러왔어요. 다시 받기', function () { loadPhotos(id); }));
+    else if (m.loading && !list.length) box.appendChild(el('div', 'vd-none vd-pad', '사진 불러오는 중'));
+    var groups = PHASES.map(function (t) { return [t, list.filter(function (p) { return p.mine && p.구역 === t; })]; });
+    groups.push(['시공사진에서 찍은 것', list.filter(function (p) { return !p.mine; })]);
+    groups.forEach(function (g) {
+      if (!g[1].length) return;
+      box.appendChild(el('div', 'vd-sub2', g[0] + ' ' + g[1].length + '장'));
+      var grid = el('div', 'vd-grid');
+      g[1].forEach(function (p, i) {
+        var b = btn('', null, function () {
+          var items = [{ label: '이 사진 내려받기', value: 'get' }]; if (p.mine) items.push({ label: '지우기', cls: 'danger', value: 'del' });
+          d.modalSheet(g[0] + ' 사진', items).then(function (a) { if (a === 'get') download(id, p.id); else if (a === 'del') removePhoto(id, p); });
+        });
+        b.setAttribute('aria-label', g[0] + ' 사진 ' + (i + 1));
+        var img = el('img'); img.src = p.작은 || p.url; img.alt = ''; img.loading = 'lazy'; b.appendChild(img); grid.appendChild(b);
+      });
+      box.appendChild(grid);
+    });
+  }
   function drawEnd(box, id) {
     var v = get(id);
     title(box, '대본 · 진행');
@@ -222,8 +351,10 @@
     box.appendChild(chips);
     var w = el('label', 'vd-field'); w.appendChild(el('span', 'vd-label', '유튜브 주소'));
     var u = el('input'); u.type = 'url'; u.value = v.url; u.placeholder = 'https://'; u.setAttribute('data-no-voice', '');
-    u.addEventListener('input', function () { save(id, function (x) { x.url = u.value.trim(); }); });
+    u.addEventListener('input', function () { save(id, function (x) { x.url = pickUrl(u.value); if (isYoutube(x.url)) x.stage = 3; }); });
+    u.addEventListener('change', function () { drawEnd(box, id); });   // 유튜브 주소를 넣으면 '올림'
     w.appendChild(u); box.appendChild(w);
+    if (linkOf(v.url)) { var a = el('a', 'btn-sm vd-yt2', '유튜브에서 보기'); a.href = linkOf(v.url); a.target = '_blank'; a.rel = 'noopener'; box.appendChild(a); }
     box.appendChild(btn('btn-sm vd-add', '모든 현장 영상 보기', function () { d.go('#videos'); }));
   }
 
@@ -255,7 +386,8 @@
   return {
     STAGES: STAGES, DEFAULT_INTRO: DEFAULT_INTRO, normalize: normalize, used: used, shots: shots, progress: progress, script: script, careLines: careLines, collect: collect, linkOf: linkOf,
     init: function (deps) { d = deps; },
-    sections: [['vdShots', drawShots], ['vdIntro', drawIntro], ['vdSite', drawSite], ['vdSpots', drawSpots], ['vdEnd', drawEnd]],
+    sections: [['vdShots', drawShots], ['vdIntro', drawIntro], ['vdSite', drawSite], ['vdSpots', drawSpots], ['vdMedia', drawMedia], ['vdEnd', drawEnd]],
+    opened: opened, isYoutube: isYoutube, pickUrl: pickUrl, fileName: fileName,
     renderList: renderList
   };
 });

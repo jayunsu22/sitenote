@@ -2193,6 +2193,7 @@
   var siteTab = 'info', siteTabFor = '';
   function pickSiteTab(key, scroll) {
     siteTab = key;
+    if (key === 'video') Video.opened(currentSiteId);   // 사진 목록은 이 탭을 볼 때만 받는다
     document.querySelectorAll('#siteTabs .site-tab').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === key); });
     document.querySelectorAll('#siteFields .site-pane').forEach(function (p) { p.hidden = p.dataset.tab !== key; });
     // 탭을 바꾸면 그 구역 맨 위부터 보이게 (탭 줄이 상단바 밑에 붙어 있는 자리까지만 올린다)
@@ -3822,7 +3823,7 @@
   $('btnReviewsBack').onclick = function () { go(''); };
 
   // ---------- 🎬 현장 영상 (2026-12-31, video.js) ----------
-  Video.init({ Store: Store, Share: Share, toast: toast, copyText: copyText, modalConfirm: modalConfirm, go: go, clientName: clientName,
+  Video.init({ Store: Store, Share: Share, toast: toast, copyText: copyText, modalConfirm: modalConfirm, modalSheet: modalSheet, go: go, clientName: clientName,
     openTab: function (key) { pickSiteTab(key, true); },
     openSite: function (id) { siteTab = 'video'; siteTabFor = id; go('#site/' + id); } });
   $('btnVideosBack').onclick = back;
