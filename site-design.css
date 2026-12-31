@@ -306,3 +306,45 @@
 .ask-undo { position: fixed; left: 12px; right: 12px; bottom: 140px; z-index: 61; box-sizing: border-box; max-width: 440px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 6px 4px 16px; border-radius: 12px; background: #17202c; color: #fff; font-size: 15px; }
 .ask-undo[hidden] { display: none; }
 .ask-undo button { flex: none; min-height: 44px; padding: 0 12px; border: 0; background: none; color: #fde047; font: inherit; font-weight: 700; }
+
+/* 🎬 영상 탭 · 영상 모아보기 (2026-12-31, video.js) */
+#viewSite .site-tab.tab-video { --c: #3f4a5a; --l: #dce2ea; }
+#viewSite .vd-pad { padding: 4px 16px 0; }
+#viewSite .vd-label { display: block; margin-bottom: 6px; font-size: 14.5px; font-weight: 700; }
+#viewSite .vd-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 10px; }
+#viewSite .vd-chips .chip { min-height: 44px; }
+#viewSite .vd-field { display: block; padding: 6px 16px 10px; }
+#viewSite .vd-field textarea, #viewSite .vd-field input, #viewSite .vd-spot-top input { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #cfd6de; border-radius: 10px; background: #fff; color: var(--text); font: inherit; }
+#viewSite .vd-group { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 10px 16px; background: #eef1f5; }
+#viewSite .vd-group span { color: var(--muted); font-size: 13.5px; }
+#viewSite .vd-group.now { background: #fdeccb; }
+#viewSite .vd-group.now span { color: #7a4300; font-weight: 600; }
+#viewSite .vd-shot { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 16px; }
+#viewSite .vd-shot + .vd-shot { border-top: 1px solid var(--border); }
+#viewSite .vd-shot input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--success); }
+#viewSite .vd-shot input:checked + span { color: var(--muted); text-decoration: line-through; }
+#viewSite .vd-film { margin-bottom: 6px; font-weight: 600; word-break: break-word; }
+#viewSite .vd-care { margin: 0; padding-left: 20px; }
+#viewSite .vd-none { color: var(--muted); font-size: 14.5px; }
+#viewSite .vd-spot + .vd-spot { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 4px; }
+#viewSite .vd-spot-top { display: flex; gap: 8px; padding: 2px 16px 4px; }
+#viewSite .vd-spot-top input { flex: 1; min-width: 0; font-weight: 700; }
+#viewSite .vd-spot-top .btn-sm { flex: none; }
+#viewSite .site-pane .btn-sm.vd-add { margin: 4px 16px 0; min-height: 44px; }
+#viewSite .site-pane .btn-sm.vd-copy { display: block; width: calc(100% - 32px); margin: 4px 16px 12px; min-height: 48px; background: var(--primary); border-color: var(--primary); color: #fff; font-size: 16px; }
+.vd-card { margin-top: 10px; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+.vd-open { display: grid; gap: 3px; width: 100%; padding: 13px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.vd-open b { font-size: 16px; }
+.vd-sub { color: var(--muted); font-size: 13.5px; word-break: break-word; }
+.vd-state { font-size: 14.5px; font-weight: 700; }
+.vd-yt { display: inline-block; margin: 0 14px 13px; text-decoration: none; }
+/* 탭이 여섯 개라 좁은 폰에서는 글자를 조금 줄이고 빨간 점은 모서리에 */
+@media (max-width: 430px) { #viewSite .site-tab { position: relative; font-size: 12px; letter-spacing: -.05em; padding: 0 2px; } #viewSite .site-tab .tab-dot { position: absolute; top: 4px; right: 4px; margin: 0; } }
+#viewSite .vd-two { display: flex; gap: 8px; padding: 0 16px 10px; }
+#viewSite .vd-two .btn-sm { flex: 1; min-height: 48px; font-size: 14.5px; }
+#viewSite .vd-two .btn-sm:disabled { opacity: .5; }
+#viewSite .vd-sub2 { padding: 4px 16px 6px; color: var(--muted); font-size: 14px; font-weight: 600; }
+#viewSite .vd-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0 16px 12px; }
+#viewSite .vd-grid button { aspect-ratio: 1; padding: 0; border: 0; border-radius: 8px; background: #e9edf2; overflow: hidden; }
+#viewSite .vd-grid img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#viewSite .vd-yt2 { display: inline-flex; align-items: center; min-height: 44px; margin: 0 0 8px 16px; padding: 0 12px; text-decoration: none; }

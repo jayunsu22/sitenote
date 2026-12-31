@@ -116,6 +116,7 @@
       return;
     }
     if (h === '#reviews') { showView('viewReviews'); renderReviews(); return; }
+    if (h === '#videos') { showView('viewVideos'); Video.renderList($('videosBody')); return; }   // 🎬 현장 영상 모아보기 (12/31)
     var ma = /^#approve(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(h);   // 📋 결재함 (카톡 링크 #approve/날짜, 2026-11-03)
     if (ma) { showView('viewApprove'); renderApprove(ma[1] || ''); return; }
     // ⏰ 정시 보고 알림의 '확인 필요 보기' → #order/log (업무 내역 탭)
@@ -128,7 +129,7 @@
   }
   function showView(id) {
     if (id !== 'viewOrder' && typeof chatAutoOff === 'function') chatAutoOff();   // 비서 화면을 나가면 마이크 끔
-    ['viewMain', 'viewSite', 'viewSettings', 'viewSchedule', 'viewReviews', 'viewApprove', 'viewOrder'].forEach(function (v) { $(v).hidden = v !== id; });
+    ['viewMain', 'viewSite', 'viewSettings', 'viewSchedule', 'viewReviews', 'viewVideos', 'viewApprove', 'viewOrder'].forEach(function (v) { $(v).hidden = v !== id; });
     if (id !== 'viewMain' && tabsAllOpen) { closeTabsAll(); renderTabsAll(); }
     window.scrollTo(0, 0);
   }
@@ -2155,6 +2156,7 @@
     sec('etc', 'asBoxSec', renderBoxSection);      // AS 접수 위에 이 현장 박스 (같은 내용)
     sec('etc', 'svcSec', renderServiceSection);
     sec('review', 'reviewSec', renderReviewSection);
+    Video.sections.forEach(function (v) { sec('video', v[0], v[1]); });   // 🎬 영상 (12/31, video.js)
     pickSiteTab(siteTab, false);
     paintSiteStatus();
     paintCopyPick();
@@ -2166,7 +2168,8 @@
     // 2026-10-05: 필름·부자재를 한 탭으로, 링크·AS → AS·추가 (AS 만), 견적서·현장사진·메모는 메모·후기로
     { key: 'film', label: '필름·부자재' },
     { key: 'etc', label: 'AS·추가' },
-    { key: 'review', label: '메모·후기' }
+    { key: 'review', label: '메모·후기' },
+    { key: 'video', label: '영상' }
   ];
   var TAB_OF_FIELD = { date: 'staff', films: 'film', quoteUrl: 'review', photoUrl: 'review', memo: 'review' };
   // 이름띠 카드 — 어느 칸이 어느 묶음에 들어가나 (12/30). 없는 칸은 출입 정보로
@@ -2190,6 +2193,7 @@
   var siteTab = 'info', siteTabFor = '';
   function pickSiteTab(key, scroll) {
     siteTab = key;
+    if (key === 'video') Video.opened(currentSiteId);   // 사진 목록은 이 탭을 볼 때만 받는다
     document.querySelectorAll('#siteTabs .site-tab').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === key); });
     document.querySelectorAll('#siteFields .site-pane').forEach(function (p) { p.hidden = p.dataset.tab !== key; });
     // 탭을 바꾸면 그 구역 맨 위부터 보이게 (탭 줄이 상단바 밑에 붙어 있는 자리까지만 올린다)
@@ -2227,6 +2231,7 @@
     st.quote = !!String(s.quoteUrl || '').trim();
     // 후기: 시공 날짜가 다 지났는데 비어 있으면 점
     st.review = { warn: Share.reviewNeeded(s, today), pill: '', tone: 'gray' };
+    st.video = { warn: false, pill: '', tone: 'gray' };   // 영상은 안 찍는 현장이 많아 점을 안 띄운다
     // 날짜 줄: '9/28 월 – 9/29 화 · 2일 · D-4'
     var line = '', dd = '';
     if (dated.length) {
@@ -3816,6 +3821,13 @@
   }
   $('btnReviews').onclick = function () { go('#reviews'); };
   $('btnReviewsBack').onclick = function () { go(''); };
+
+  // ---------- 🎬 현장 영상 (2026-12-31, video.js) ----------
+  Video.init({ Store: Store, Share: Share, toast: toast, copyText: copyText, modalConfirm: modalConfirm, modalSheet: modalSheet, go: go, clientName: clientName,
+    openTab: function (key) { pickSiteTab(key, true); },
+    openSite: function (id) { siteTab = 'video'; siteTabFor = id; go('#site/' + id); } });
+  $('btnVideosBack').onclick = back;
+  (window.AppSwitcherActions = window.AppSwitcherActions || []).push({ icon: '🎬', name: '현장 영상', onClick: function () { go('#videos'); } });
 
   /* ---------- 📋 결재함 (2026-11-03 사장님, 목업 A안 + C안 카톡) ----------
      n8n 업무일정표가 오후 5시에 만든 '내일 업무일정표' (카톡 김정헌방 링크 #approve/날짜 로도 열림).
@@ -8897,7 +8909,7 @@
     var h = location.hash || '';
     if (h === '#schedule') renderSchedule();
     else if (/^#site\//.test(h)) renderSite();
-    else if (h === '#settings' || h === '#reviews') return;
+    else if (h === '#settings' || h === '#reviews' || h === '#videos') return;
     else renderMain();
   }
   TaskUI.init({
