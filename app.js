@@ -98,7 +98,10 @@
     var h = location.hash || '';
     // #site/현장id 또는 #site/현장id/탭 (2026-11-01: 텔레그램 필름 주문 알림이 #site/…/film 으로 필름 탭을 바로 연다)
     var m = /^#site\/([^/]+)(?:\/(\w+))?$/.exec(h);
-    if (currentSiteId && (!m || m[1] !== currentSiteId)) dropIfBlank(currentSiteId);
+    var mv = /^#video\/([^/]+)(?:\/([0-4]))?$/.exec(h), open = m || mv;   // 🎬 #video/현장id/단계 (2027-01-01)
+    if (currentSiteId && (!open || open[1] !== currentSiteId)) dropIfBlank(currentSiteId);
+    if (m && m[2] === 'video') { location.replace('#video/' + m[1]); return; }
+    if (mv && Store.getSite(mv[1])) { currentSiteId = mv[1]; showView('viewVideo'); Video.render(mv[1], Number(mv[2] || 0)); return; }
     if (m && Store.getSite(m[1])) {
       currentSiteId = m[1];
       if (m[2] && SITE_TABS.some(function (t) { return t.key === m[2]; })) { siteTab = m[2]; siteTabFor = m[1]; }
@@ -129,7 +132,7 @@
   }
   function showView(id) {
     if (id !== 'viewOrder' && typeof chatAutoOff === 'function') chatAutoOff();   // 비서 화면을 나가면 마이크 끔
-    ['viewMain', 'viewSite', 'viewSettings', 'viewSchedule', 'viewReviews', 'viewVideos', 'viewApprove', 'viewOrder'].forEach(function (v) { $(v).hidden = v !== id; });
+    ['viewMain', 'viewSite', 'viewSettings', 'viewSchedule', 'viewReviews', 'viewVideos', 'viewVideo', 'viewApprove', 'viewOrder'].forEach(function (v) { $(v).hidden = v !== id; });
     if (id !== 'viewMain' && tabsAllOpen) { closeTabsAll(); renderTabsAll(); }
     window.scrollTo(0, 0);
   }
@@ -2108,7 +2111,7 @@
       var b = document.createElement('button'); b.type = 'button';
       b.className = 'site-tab tab-' + t.key; b.dataset.tab = t.key;
       b.innerHTML = '<span>' + t.label + '</span><i class="tab-dot"></i>';
-      b.onclick = function () { pickSiteTab(t.key, true); };
+      b.onclick = function () { if (t.key === 'video') go('#video/' + s.id); else pickSiteTab(t.key, true); };   // 영상은 따로 넓은 화면으로
       bar.appendChild(b);
     });
     wrap.appendChild(bar);
@@ -2156,7 +2159,6 @@
     sec('etc', 'asBoxSec', renderBoxSection);      // AS 접수 위에 이 현장 박스 (같은 내용)
     sec('etc', 'svcSec', renderServiceSection);
     sec('review', 'reviewSec', renderReviewSection);
-    Video.sections.forEach(function (v) { sec('video', v[0], v[1]); });   // 🎬 영상 (12/31, video.js)
     pickSiteTab(siteTab, false);
     paintSiteStatus();
     paintCopyPick();
@@ -2193,7 +2195,6 @@
   var siteTab = 'info', siteTabFor = '';
   function pickSiteTab(key, scroll) {
     siteTab = key;
-    if (key === 'video') Video.opened(currentSiteId);   // 사진 목록은 이 탭을 볼 때만 받는다
     document.querySelectorAll('#siteTabs .site-tab').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === key); });
     document.querySelectorAll('#siteFields .site-pane').forEach(function (p) { p.hidden = p.dataset.tab !== key; });
     // 탭을 바꾸면 그 구역 맨 위부터 보이게 (탭 줄이 상단바 밑에 붙어 있는 자리까지만 올린다)
@@ -3823,9 +3824,9 @@
   $('btnReviewsBack').onclick = function () { go(''); };
 
   // ---------- 🎬 현장 영상 (2026-12-31, video.js) ----------
-  Video.init({ Store: Store, Share: Share, toast: toast, copyText: copyText, modalConfirm: modalConfirm, modalSheet: modalSheet, go: go, clientName: clientName,
-    openTab: function (key) { pickSiteTab(key, true); },
-    openSite: function (id) { siteTab = 'video'; siteTabFor = id; go('#site/' + id); } });
+  Video.init({ Store: Store, Share: Share, toast: toast, copyText: copyText, modalConfirm: modalConfirm, modalSheet: modalSheet, go: go, back: back, clientName: clientName,
+    openFilm: function (id) { go('#site/' + id + '/film'); },
+    openSite: function (id) { go('#video/' + id); } });
   $('btnVideosBack').onclick = back;
   (window.AppSwitcherActions = window.AppSwitcherActions || []).push({ icon: '🎬', name: '현장 영상', onClick: function () { go('#videos'); } });
 
@@ -8909,6 +8910,7 @@
     var h = location.hash || '';
     if (h === '#schedule') renderSchedule();
     else if (/^#site\//.test(h)) renderSite();
+    else if (/^#video\//.test(h)) return;
     else if (h === '#settings' || h === '#reviews' || h === '#videos') return;
     else renderMain();
   }
