@@ -140,7 +140,7 @@
     redraw();
   }
   // 단계를 옮길 때는 주소만 바꿔 끼운다 — 폰 뒤로가기 한 번이면 현장으로 돌아가게
-  function goStep(n) { history.replaceState(null, '', '#video/' + cur.id + (n ? '/' + n : '')); cur.step = n; redraw(); window.scrollTo(0, 0); if (n === 3 || n === 4) opened(cur.id); }
+  function goStep(n) { history.replaceState(null, '', '#video/' + cur.id + (n ? '/' + n : '')); cur.step = n; openSpot = ''; redraw(); window.scrollTo(0, 0); if (n === 3 || n === 4) opened(cur.id); }
 
   function drawHead() {
     var s = d.Store.getSite(cur.id), v = get(cur.id), sum = summary(v), p = progress(v);
@@ -254,16 +254,33 @@
     }
     return col;
   }
+  /* 핵심구역은 제목만 보이고 누르면 바로 아래로 펼쳐진다 (2027-01-01 사장님). 한 번에 한 곳만 */
+  var openSpot = '';
+  function toggleSpot(pid) {
+    openSpot = openSpot === pid ? '' : pid; redraw();
+    var h = openSpot && $('vdSpot_' + openSpot);   // 위에 펼쳐진 곳이 접히면 자리가 밀리므로 누른 제목을 머리 바로 밑에
+    if (h) window.scrollTo(0, Math.max(0, h.getBoundingClientRect().top + window.scrollY - document.querySelector('.vd-head').offsetHeight - 10));
+  }
+  function spotState(id, v, pid) {
+    var keys = pid === 'all' ? ['before', 'after'] : ['before', 'work', 'after'], list = (media[id] || {}).list, out = [];
+    if (list) ['전', '후'].forEach(function (w) { var n = list.filter(function (p) { return p.mine && p.구역 === pid + ' ' + w; }).length; out.push(w + ' 사진 ' + n); });
+    out.push('영상 ' + keys.filter(function (k) { return v.done[pid + ':' + k]; }).length + '/' + keys.length);
+    return out.join(' · ');
+  }
   function drawSpots(m, id) {
     var v = get(id);
     m.appendChild(el('h2', '', '3. 핵심구역 전후'));
     if ((media[id] || {}).err) m.appendChild(btn('vd-ghost vd-err', '사진을 못 불러왔어요. 다시 받기', function () { loadPhotos(id); }));
     v.spots.concat([{ id: 'all', place: '방 전체' }]).forEach(function (p, i) {
-      var all = p.id === 'all', name = all ? '방 전체' : spotName(p, i), c = el('div', 'vd-card');
-      if (all) c.appendChild(el('h3', '', name));
-      else {
+      var all = p.id === 'all', name = all ? '방 전체' : spotName(p, i), box = el('div', 'vd-fold'), on = openSpot === p.id;
+      var head = btn('vd-fold-h', null, function () { toggleSpot(p.id); }), nm = el('b', '', name);
+      head.id = 'vdSpot_' + p.id; head.setAttribute('aria-expanded', on);
+      head.appendChild(nm); head.appendChild(el('small', '', spotState(id, v, p.id))); head.appendChild(el('i')); box.appendChild(head); m.appendChild(box);
+      if (!on) return;
+      var c = el('div', 'vd-fold-b'); box.appendChild(c);
+      if (!all) {
         var top = el('div', 'vd-top'), inp = el('input'); inp.type = 'text'; inp.value = p.place; inp.placeholder = '핵심구역 ' + (i + 1) + ' (예: 뒷판 끝과 벽지)'; inp.setAttribute('aria-label', '핵심구역 ' + (i + 1));
-        inp.addEventListener('input', function () { save(id, function (x) { x.spots.forEach(function (q) { if (q.id === p.id) q.place = inp.value; }); }); });
+        inp.addEventListener('input', function () { save(id, function (x) { x.spots.forEach(function (q) { if (q.id === p.id) q.place = inp.value; }); }); nm.textContent = str(inp.value) || '핵심구역 ' + (i + 1); });
         top.appendChild(inp);
         if (v.spots.length > 1) top.appendChild(btn('vd-ghost', '빼기', function () { dropSpot(id, p.id, i); }));
         c.appendChild(top);
@@ -278,10 +295,10 @@
       });
       c.appendChild(ck);
       if (!all) c.appendChild(area(name + ' 마감 설명', p.how, '여기는 이렇게 마감했어요', 2, function (t) { save(id, function (x) { x.spots.forEach(function (q) { if (q.id === p.id) q.how = t; }); }); }));
-      m.appendChild(c);
     });
     if (v.spots.length < SPOT_MAX) m.appendChild(btn('vd-ghost', '＋ 핵심구역 추가', function () {
-      save(id, function (x) { x.spots.push({ id: 'p' + Date.now().toString(36), place: '', how: '' }); }); redraw();
+      var pid = 'p' + Date.now().toString(36);
+      save(id, function (x) { x.spots.push({ id: pid, place: '', how: '' }); }); openSpot = ''; toggleSpot(pid);
     }));
   }
   function dropSpot(id, pid, i) {
@@ -443,7 +460,7 @@
       if (yes) erase(p.id).then(function () { d.toast('지웠어요'); return loadPhotos(id); }).catch(function () { d.toast('지우지 못했어요'); });
     });
   }
-  function render(id, step) { cur = { id: id, step: step }; redraw(); if (step >= 3) opened(id); }
+  function render(id, step) { cur = { id: id, step: step }; openSpot = ''; redraw(); if (step >= 3) opened(id); }
   function wire() {
     $('vdBack').onclick = function () { if (cur.step) goStep(0); else d.back(); };
     $('vdPrev').onclick = function () { goStep(Math.max(0, cur.step - 1)); };
