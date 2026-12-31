@@ -221,22 +221,38 @@
     f.appendChild(area('더 조심할 것', v.care, '한 줄에 하나씩', 2, function (t) { save(id, function (x) { x.care = t; }); }));
     m.appendChild(f); shotList(m, id, 2);
   }
-  // 전·후 사진 자리 — 비었으면 넣기, 있으면 눌러서 바꾸기·내려받기·지우기
-  function slot(id, key, when, name) {
-    var zone = key + ' ' + when, list = ((media[id] || {}).list || []).filter(function (p) { return p.mine && p.구역 === zone; }), p = list[list.length - 1];
-    var pick = function (old) { pickFiles(false, function (files) { upload(id, files, zone, old); }); };
-    var b = btn(p ? 'pic' : '', p ? null : (busy && busyZone === zone ? busy : when + ' 사진 넣기'), function () {
-      if (busy) return;
-      if (!p) { pick(null); return; }
-      d.modalSheet(name + ' ' + when + ' 사진', [{ label: '다른 사진으로 바꾸기', value: 'new' }, { label: '내려받기', value: 'get' }, { label: '지우기', cls: 'danger', value: 'del' }]).then(function (a) {
-        if (a === 'new') pick(p); else if (a === 'get') download(id, p.id); else if (a === 'del') removePhoto(id, p);
-      });
+  // [찍기]·[앨범] — 찍기는 카메라가 바로 열린다. 올리는 중에도 계속 찍을 수 있게 막지 않는다
+  function shootRow(id, zone, more) {
+    var r = el('div', 'vd-shoot');
+    r.appendChild(btn('vd-ghost cam', more ? '더 찍기' : '찍기', function () { pickFiles(true, function (f) { upload(id, f, zone, true); }); }));
+    r.appendChild(btn('vd-ghost', '앨범', function () { pickFiles(false, function (f) { upload(id, f, zone); }); }));
+    return r;
+  }
+  function photoBtn(id, p, name) {
+    var b = btn('pic', null, function () {
+      var items = [{ label: '내려받기', value: 'get' }]; if (p.mine) items.push({ label: '지우기', cls: 'danger', value: 'del' });
+      d.modalSheet(name, items).then(function (a) { if (a === 'get') download(id, p.id); else if (a === 'del') removePhoto(id, p); });
     });
-    if (p) {
-      var img = el('img'); img.src = p.작은 || p.url; img.alt = ''; b.appendChild(img); b.appendChild(el('span', '', busy && busyZone === zone ? busy : when));
-      b.setAttribute('aria-label', name + ' ' + when + ' 사진');
-    }
+    b.setAttribute('aria-label', name);
+    var img = el('img'); img.src = p.작은 || p.url; img.alt = ''; img.loading = 'lazy'; b.appendChild(img);
     return b;
+  }
+  // 전·후 사진 자리 — 여러 장 넣을 수 있다 (2027-01-01 사장님). 마지막에 넣은 것을 크게, 나머지는 아래 작게
+  function slot(id, key, when, name) {
+    var zone = key + ' ' + when, list = ((media[id] || {}).list || []).filter(function (p) { return p.mine && p.구역 === zone; }), wait = waiting(id, zone);
+    var col = el('div', 'vd-col'), last = list[list.length - 1], what = name + ' ' + when + ' 사진';
+    var main = last ? photoBtn(id, last, what) : btn('', wait ? '' : when + ' 사진 찍기', function () { pickFiles(true, function (f) { upload(id, f, zone, true); }); });
+    main.className += ' main';
+    if (last) main.appendChild(el('span', '', when + (list.length > 1 ? ' ' + list.length + '장' : '')));
+    if (wait) main.appendChild(el('em', '', '올리는 중 ' + wait + '장'));
+    col.appendChild(main);
+    col.appendChild(shootRow(id, zone, !!last));
+    if (list.length > 1) {
+      var more = el('div', 'vd-grid');
+      list.slice(0, -1).reverse().forEach(function (p) { more.appendChild(photoBtn(id, p, what)); });
+      col.appendChild(more);
+    }
+    return col;
   }
   function drawSpots(m, id) {
     var v = get(id);
@@ -284,7 +300,7 @@
     m.appendChild(el('h2', '', '사진 · 유튜브 올리기'));
     var c = card('편집할 때'), two = el('div', 'vd-two');
     two.appendChild(btn('vd-ghost', '대본 복사', function () { d.copyText(script(d.Store.getSite(id), introText()), '대본을 복사했어요'); }));
-    var dn = btn('vd-ghost', busy && !busyZone ? busy : '사진 내려받기' + (list.length ? ' ' + list.length : ''), function () { download(id); }); dn.disabled = !!busy || !list.length;
+    var dn = btn('vd-ghost', busy ? busy : '사진 내려받기' + (list.length ? ' ' + list.length : ''), function () { download(id); }); dn.disabled = !!busy || !list.length;
     two.appendChild(dn); c.appendChild(two); m.appendChild(c);
     var g = card('진행'), chips = el('div', 'vd-chips');
     STAGES.forEach(function (t, i) {
@@ -303,25 +319,20 @@
     if (md.err) o.appendChild(btn('vd-ghost vd-err', '사진을 못 불러왔어요. 다시 받기', function () { loadPhotos(id); }));
     if (rest.length) {
       var grid = el('div', 'vd-grid');
-      rest.forEach(function (p, i) {
-        var b = btn('', null, function () {
-          var items = [{ label: '내려받기', value: 'get' }]; if (p.mine) items.push({ label: '지우기', cls: 'danger', value: 'del' });
-          d.modalSheet(p.mine ? '사진' : '시공사진에서 찍은 사진', items).then(function (a) { if (a === 'get') download(id, p.id); else if (a === 'del') removePhoto(id, p); });
-        });
-        b.setAttribute('aria-label', '그 밖의 사진 ' + (i + 1));
-        var img = el('img'); img.src = p.작은 || p.url; img.alt = ''; img.loading = 'lazy'; b.appendChild(img); grid.appendChild(b);
-      });
+      rest.forEach(function (p) { grid.appendChild(photoBtn(id, p, p.mine ? '그 밖의 사진' : '시공사진에서 찍은 사진')); });
       o.appendChild(grid);
     }
-    var up = btn('vd-ghost', busy && busyZone === ETC ? busy : '사진 더 넣기', function () { pickFiles(true, function (f) { upload(id, f, ETC); }); }); up.disabled = !!busy;
-    o.appendChild(up); m.appendChild(o);
+    if (waiting(id, ETC)) o.appendChild(el('p', 'vd-hint', '올리는 중 ' + waiting(id, ETC) + '장'));
+    o.appendChild(shootRow(id, ETC, false)); m.appendChild(o);
   }
 
   /* ---------- 사진 (2026-12-31 사장님: 편집하려면 내려받을 수 있어야) ---------- */
   var API = 'https://primary-production-a6fa.up.railway.app/webhook/';
   var ETC = '그 밖';
   var media = {};   // 현장id → { list, at, err, loading } — 사진 주소는 두어 시간 뒤 끊겨서 저장하지 않는다
-  var busy = '', busyZone = '';
+  var busy = '';   // 내려받는 중 글
+  var queue = Promise.resolve(), pend = {};   // 올릴 사진 줄 세우기 — '현장id 구역' → 남은 장수
+  function waiting(id, zone) { return pend[id + ' ' + zone] || 0; }
   // 사진을 받아 오는 동안 글을 적고 있으면 다시 그리지 않는다 (커서·키보드가 사라짐)
   function redrawMedia(id) {
     if (cur.id !== id || $('viewVideo').hidden || cur.step < 3) return;
@@ -329,8 +340,9 @@
     if (a && $('vdMain').contains(a) && /^(TEXTAREA|INPUT)$/.test(a.tagName)) { a.addEventListener('blur', function () { setTimeout(function () { redrawMedia(id); }, 250); }, { once: true }); return; }
     var y = window.scrollY; redraw(); window.scrollTo(0, y);
   }
-  function pickFiles(many, done) {
-    var i = el('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = many; i.hidden = true; i.id = 'vdFile';
+  function pickFiles(camera, done) {
+    var i = el('input'); i.type = 'file'; i.accept = 'image/*'; i.hidden = true; i.id = 'vdFile';
+    if (camera) i.setAttribute('capture', 'environment'); else i.multiple = true;
     if ($('vdFile')) $('vdFile').remove();
     i.onchange = function () { var f = Array.prototype.slice.call(i.files); i.remove(); if (f.length) done(f); };
     document.body.appendChild(i); i.click();
@@ -375,23 +387,28 @@
     return fetch(API + 'photo-share-delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: photoId }) })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); });
   }
-  // old 가 있으면 새 사진이 올라간 뒤에만 지운다
-  function upload(id, files, zone, old) {
-    if (!files.length || busy) return;
-    var code = get(id).photoCode, fail = 0;
+  /* shot = 앱에서 바로 찍은 사진. 웹에서 연 카메라로 찍은 사진은 갤러리에 안 남을 수 있어서 원본을 폰(다운로드 폴더)에도 저장한다.
+     올리기에 실패해도 원본은 폰에 남는다 */
+  function upload(id, files, zone, shot) {
+    var code = get(id).photoCode, fail = 0, key = id + ' ' + zone;
     if (!code) { code = newCode(); save(id, function (x) { x.photoCode = code; }); }
     var name = d.Share.titleLine(d.Store.getSite(id)) + ' (영상용)';
-    busyZone = zone;
-    files.reduce(function (p, f, i) {
-      return p.then(function () { busy = '올리는 중' + (files.length > 1 ? ' ' + (i + 1) + '/' + files.length : ''); redrawMedia(id); return shrink(f); }).then(function (data) {
+    if (shot) files.forEach(function (f) { saveBlob(f, shotName(zone, get(id).spots)); });
+    pend[key] = (pend[key] || 0) + files.length; redrawMedia(id);
+    files.forEach(function (f) {
+      queue = queue.then(function () { return shrink(f); }).then(function (data) {
         return fetch(API + 'photo-share-upload', { method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ 코드: code, 현장명: name, 구역: zone, 순서: Date.now(), 파일명: 'video_' + Date.now() + '.jpg', 이미지: data }) });
-      }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); }).catch(function () { fail++; });
-    }, Promise.resolve()).then(function () {
-      if (old && !fail) return erase(old.id).catch(function () { /* 옛 사진이 남아도 새 사진이 보인다 */ });
-    }).then(function () {
-      busy = busyZone = ''; d.toast(fail ? fail + '장은 못 올렸어요. 인터넷을 확인하고 다시 올려 주세요' : '사진을 올렸어요'); return loadPhotos(id);
+      }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); }).catch(function () { fail++; }).then(function () { pend[key]--; });
     });
+    queue = queue.then(function () {
+      d.toast(!fail ? '사진을 올렸어요' : shot ? '못 올렸어요. 사진은 폰 다운로드 폴더에 있으니 [앨범]으로 다시 올려 주세요' : fail + '장은 못 올렸어요. 인터넷을 확인하고 다시 올려 주세요');
+      return loadPhotos(id);
+    });
+  }
+  function shotName(zone, spots) {
+    var t = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    return fileName({ mine: true, 구역: zone }, 0, d.Share.todayIso(), spots).replace(/_01\.jpg$/, '_' + p2(t.getHours()) + p2(t.getMinutes()) + p2(t.getSeconds()) + '.jpg');
   }
   function saveBlob(blob, name) {
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;

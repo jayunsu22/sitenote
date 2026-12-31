@@ -358,11 +358,11 @@
 .vd-card ul { margin: 10px 0 0; padding-left: 20px; }
 .vd-top { display: flex; gap: 8px; margin-bottom: 8px; } .vd-top input { flex: 1; min-width: 0; font-weight: 700 !important; }
 .vd-ba { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.vd-ba button { position: relative; aspect-ratio: 4 / 3; padding: 0; border: 1.5px dashed #9aa7b6; border-radius: 10px; background: #f5f7f9; overflow: hidden; }
-#viewVideo .vd-ba button { color: var(--mute); font-weight: 650; }
-.vd-ba button.pic { border: 0; }
+.vd-ba .main { position: relative; aspect-ratio: 4 / 3; padding: 0; border: 1.5px dashed #9aa7b6; border-radius: 10px; background: #f5f7f9; overflow: hidden; }
+#viewVideo .vd-ba .main { width: 100%; color: var(--mute); font-weight: 650; }
+.vd-ba .main.pic { border: 0; }
 .vd-ba img, .vd-grid img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.vd-ba span { position: absolute; left: 0; top: 0; padding: 3px 10px; border-radius: 0 0 8px 0; background: #22304a; color: #fff; font-size: 14px; font-weight: 700; }
+.vd-ba .main span { position: absolute; left: 0; top: 0; padding: 3px 10px; border-radius: 0 0 8px 0; background: #22304a; color: #fff; font-size: 14px; font-weight: 700; }
 .vd-ck { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .vd-ck.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .vd-ck + textarea { margin-top: 10px; }
 .vd-ck button { min-height: 44px; border: 1.5px solid #c3ccd7; border-radius: 10px; background: #fff; }
@@ -387,3 +387,9 @@
 .vd-state { font-size: 14.5px; font-weight: 700; }
 .vd-yt { display: inline-block; margin: 0 14px 13px; text-decoration: none; }
 body:has(#viewVideo:not([hidden])) .aswBtn { display: none; }   /* 떠 있는 [내 앱] 버튼이 탭을 가리지 않게 */
+.vd-ba .main em { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px; background: #22304a; color: #fff; font-size: 13.5px; font-style: normal; font-weight: 650; }
+.vd-col { display: flex; flex-direction: column; gap: 6px; }
+.vd-col .vd-grid { margin: 0; gap: 4px; }
+.vd-shoot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.vd-shoot .vd-ghost { padding: 0 4px; font-size: 15px; }
+#viewVideo .vd-shoot .cam { border-color: var(--blue); color: #143f8a; background: #dbe8fd; }
