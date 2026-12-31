@@ -393,3 +393,13 @@ body:has(#viewVideo:not([hidden])) .aswBtn { display: none; }   /* 떠 있는 [�
 .vd-shoot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .vd-shoot .vd-ghost { padding: 0 4px; font-size: 15px; }
 #viewVideo .vd-shoot .cam { border-color: var(--blue); color: #143f8a; background: #dbe8fd; }
+/* 핵심구역 — 제목 띠를 누르면 펼쳐진다 */
+.vd-fold { margin-bottom: 12px; border-radius: 14px; background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, .14); }
+.vd-fold-h { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; width: 100%; min-height: 72px; padding: 12px 18px 12px 16px; border: 0; border-radius: 14px; background: #22304a; text-align: left; }
+#viewVideo .vd-fold-h { color: #fff; }
+.vd-fold-h[aria-expanded=true] { border-radius: 14px 14px 0 0; }
+.vd-fold-h b { font-size: 21px; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
+.vd-fold-h small { grid-row: 2; color: #c9d6ea; font-size: 14.5px; font-weight: 600; }
+.vd-fold-h i { grid-column: 2; grid-row: 1 / 3; width: 11px; height: 11px; margin-top: -6px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.vd-fold-h[aria-expanded=true] i { margin-top: 6px; transform: rotate(-135deg); }
+.vd-fold-b { padding: 14px; }
