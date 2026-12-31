@@ -1,8 +1,9 @@
-/* 🎬 현장 영상 (2026-12-31 사장님: 현장별로 영상을 한곳에서 관리) — 현장 화면 '영상' 탭과 #videos 모아보기.
+/* 🎬 현장 영상 (2026-12-31 사장님: 현장별로 영상을 한곳에서 관리) — 영상 화면 #video/현장id(/단계) 와 #videos 모아보기.
+   화면은 순서대로 넘기는 탭: 전체 · 1 소개 · 2 현장 · 3 전후 · 올리기 (2027-01-01 사장님이 목업 보고 고름). 적는 대로 저장.
    영상 순서는 사장님이 정한 그대로: 1 섬세한손길 소개 → 2 현장 소개·주의사항 → 3 핵심구역 전후, 전체 전후.
    값은 site.video 한 칸(현장과 함께 백업됨), 소개 글은 모든 현장이 같이 쓰는 settings.videoIntro.
    사진은 시공사진과 같은 서버(n8n photo-share → 에어테이블)에 올린다. 다만 코드는 따로(site.video.photoCode) —
-   업체에 보내는 시공사진 링크에 영상용 사진이 섞이지 않게. 영상 파일은 사장님이 PC 에 따로 저장한다 (12/31).
+   업체에 보내는 시공사진 링크에 영상용 사진이 섞이지 않게. 전·후 사진은 구역 이름('p1 전', 'all 후')으로 자리를 찾는다. 영상 파일은 사장님이 PC 에 따로 저장한다 (12/31).
    대본에는 현장명·동호수를 넣지 않는다 (유튜브에 나가는 글이라 지역만). */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -39,28 +40,33 @@
   function spotName(p, i) { return str(p.place) || '핵심구역 ' + (i + 1); }
   function finishesOf(v) { return FINISHES.filter(function (f) { return v.finishes.indexOf(f.key) !== -1; }); }
 
-  // 찍을 것 — 현장에서 찍는 시간 순서
+  // 찍을 것 — 영상 순서 1·2·3 단계별. before = 필름을 붙이면 다시 못 찍는 컷
   function shots(raw) {
-    var v = normalize(raw), fs = finishesOf(v), before = [], during = [], after = [];
-    before.push({ id: 'all:before', label: '전체 모습' });
+    var v = normalize(raw), fs = finishesOf(v), two = [{ id: 'film', label: '필름 넘버 (롤 라벨)', before: true }], three = [];
+    if (fs.length) two.push({ id: 'finished', label: '이미 마감된 곳 (' + fs.map(function (f) { return f.key; }).join('·') + ')', before: true });
+    fs.forEach(function (f) { two.push(Object.assign({ before: true }, f.before)); });
+    fs.forEach(function (f) { if (f.after) two.push(f.after); });
     v.spots.forEach(function (p, i) {
-      before.push({ id: p.id + ':before', label: spotName(p, i) + ' 가까이' });
-      during.push({ id: p.id + ':work', label: spotName(p, i) + ' 마감하는 모습' });
+      var n = spotName(p, i);
+      three.push({ id: p.id + ':before', label: n + ' 전', before: true }, { id: p.id + ':work', label: n + ' 작업 중' }, { id: p.id + ':after', label: n + ' 후' });
     });
-    before.push({ id: 'film', label: '필름 넘버 (롤 라벨)' });
-    if (fs.length) before.push({ id: 'finished', label: '이미 마감된 곳 (' + fs.map(function (f) { return f.key; }).join('·') + ')' });
-    fs.forEach(function (f) {
-      before.push(f.before);
-      if (f.after) after.push(f.after);
-    });
-    v.spots.forEach(function (p, i) { after.push({ id: p.id + ':after', label: spotName(p, i) + ' 가까이' }); });
-    after.push({ id: 'all:after', label: '전체 모습' });
+    three.push({ id: 'all:before', label: '방 전체 전', before: true }, { id: 'all:after', label: '방 전체 후' });
     return [
-      { key: 'before', title: '필름 붙이기 전', hint: '지나면 다시 못 찍어요', list: before },
-      { key: 'during', title: '작업 중', hint: '', list: during },
-      { key: 'after', title: '끝난 뒤', hint: '처음과 같은 자리에서', list: after },
-      { key: 'any', title: '아무 때나', hint: '한 번 찍어 두면 다음 현장에도 써요', list: [{ id: 'intro', label: '섬세한손길 소개' }] }
+      { step: 1, title: '섬세한손길 소개', list: [{ id: 'intro', label: '소개하는 모습' }] },
+      { step: 2, title: '현장 소개 · 주의사항', list: two },
+      { step: 3, title: '핵심구역 전후', list: three }
     ];
+  }
+  // 단계마다 { step, title, done, all, next } + 붙이기 전에 남은 것 { n, step }
+  function summary(raw) {
+    var v = normalize(raw), left = 0, first = 0;
+    var steps = shots(v).map(function (g) {
+      var rest = g.list.filter(function (x) { return !v.done[x.id]; }), b = rest.filter(function (x) { return x.before; }).length;
+      if (b && !first) first = g.step;
+      left += b;
+      return { step: g.step, title: g.title, done: g.list.length - rest.length, all: g.list.length, next: rest.length ? rest[0].label : '' };
+    });
+    return { steps: steps, beforeLeft: left, beforeStep: first };
   }
   function progress(raw) {
     var v = normalize(raw), n = 0, all = 0;
@@ -111,116 +117,224 @@
   function pickUrl(t) { var m = /https?:\/\/[^\s"'<>]+/i.exec(str(t)); return m ? m[0] : str(t); }
 
   // ---------- 화면 ----------
-  var d = null;   // app.js 가 넣어 주는 것: Store, Share, toast, copyText, modalConfirm, go, openTab, clientName
+  var d = null;   // app.js 가 넣어 주는 것: Store, Share, toast, copyText, modalConfirm, modalSheet, go, back, clientName, openFilm
+  var TABS = [['전체', '한눈에'], ['1 소개'], ['2 현장'], ['3 전후'], ['올리기']];
+  var cur = { id: '', step: 0 };   // 지금 보는 현장·단계
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function btn(cls, text, fn) { var b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; }
+  function $(id) { return document.getElementById(id); }
   function get(id) { return normalize((d.Store.getSite(id) || {}).video); }
   function save(id, fn) { var v = get(id); fn(v); d.Store.updateSite(id, { video: v }); return v; }
-  function title(box, text, sum) {
-    box.innerHTML = '';
-    var h = el('h3', 'sec-title', text); h.appendChild(el('span', 'part-sum', sum || '')); box.appendChild(h);
-  }
-  function area(label, value, ph, rows, onInput) {
-    var w = el('label', 'vd-field'); w.appendChild(el('span', 'vd-label', label));
-    var t = el('textarea'); t.rows = rows; t.value = value; t.placeholder = ph; t.setAttribute('data-no-stamp', '');
-    t.addEventListener('input', function () { onInput(t.value); });
-    w.appendChild(t); return w;
-  }
   function introText() { var t = d.Store.state.settings.videoIntro; return typeof t === 'string' ? t : DEFAULT_INTRO; }
+  function card(head, small) {
+    var c = el('div', 'vd-card'); if (head) { var h = el('h3', '', head); if (small) h.appendChild(el('small', '', small)); c.appendChild(h); }
+    return c;
+  }
+  function area(name, value, ph, rows, onInput) {
+    var t = el('textarea'); t.rows = rows; t.value = value; t.placeholder = ph; t.setAttribute('aria-label', name); t.setAttribute('data-no-stamp', '');
+    t.addEventListener('input', function () { onInput(t.value); });
+    return t;
+  }
+  function setDone(id, key, on) {
+    save(id, function (x) { if (on) x.done[key] = 1; else delete x.done[key]; if (on && x.stage === 0) x.stage = 1; });
+    redraw();
+  }
+  // 단계를 옮길 때는 주소만 바꿔 끼운다 — 폰 뒤로가기 한 번이면 현장으로 돌아가게
+  function goStep(n) { history.replaceState(null, '', '#video/' + cur.id + (n ? '/' + n : '')); cur.step = n; redraw(); window.scrollTo(0, 0); if (n === 3 || n === 4) opened(cur.id); }
 
-  function drawShots(box, id) {
-    var v = get(id), p = progress(v);
-    title(box, '찍을 것', p.done + '/' + p.all);
-    box.appendChild(el('div', 'vd-label vd-pad', '이미 마감된 곳'));
-    var chips = el('div', 'vd-chips');
-    FINISHES.forEach(function (f) {
-      var on = v.finishes.indexOf(f.key) !== -1;
-      var b = btn('chip pick' + (on ? ' on' : ''), f.key, function () {
-        save(id, function (x) { x.finishes = on ? x.finishes.filter(function (k) { return k !== f.key; }) : x.finishes.concat([f.key]); });
-        drawShots(box, id); drawSite(document.getElementById('vdSite'), id);
-      });
-      b.setAttribute('aria-pressed', on); chips.appendChild(b);
+  function drawHead() {
+    var s = d.Store.getSite(cur.id), v = get(cur.id), sum = summary(v), p = progress(v);
+    $('vdName').textContent = d.Share.titleLine(s);
+    $('vdSum').textContent = '찍은 것 ' + p.done + '/' + p.all;
+    var nav = $('vdNav'); nav.innerHTML = '';
+    TABS.forEach(function (t, i) {
+      var g = sum.steps[i - 1], full = g && g.done === g.all;
+      var b = btn((i === cur.step ? 'on' : '') + (full ? ' done' : ''), t[0], function () { goStep(i); });
+      if (i === cur.step) b.setAttribute('aria-current', 'page');
+      b.appendChild(el('small', '', i === 0 ? t[1] : g ? (full ? '✓' : g.done + '/' + g.all) : STAGES[v.stage]));
+      nav.appendChild(b);
     });
-    box.appendChild(chips);
-    shots(v).forEach(function (g) {
-      var left = g.list.filter(function (x) { return !v.done[x.id]; }).length;
-      var head = el('div', 'vd-group' + (g.key === 'before' && left ? ' now' : ''));
-      head.appendChild(el('b', '', g.title));
-      head.appendChild(el('span', '', left ? g.hint : '다 찍음'));
-      box.appendChild(head);
-      g.list.forEach(function (x) {
-        var row = el('label', 'vd-shot'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!v.done[x.id];
-        cb.onchange = function () {
-          save(id, function (y) {
-            if (cb.checked) y.done[x.id] = 1; else delete y.done[x.id];
-            if (cb.checked && y.stage === 0) y.stage = 1;
-          });
-          drawShots(box, id); drawEnd(document.getElementById('vdEnd'), id);
-        };
-        row.appendChild(cb); row.appendChild(el('span', '', x.label)); box.appendChild(row);
-      });
-    });
+    $('vdPrev').hidden = !cur.step;
+    $('vdNext').textContent = cur.step < 4 ? '다음: ' + TABS[cur.step + 1][0] : '전체 보기';
   }
-  function drawIntro(box) {
-    title(box, '1. 섬세한손길 소개', '모든 현장 공통');
-    box.appendChild(area('소개 글', introText(), '작업 방향, 목표, 철학', 7, function (t) { d.Store.setSettings({ videoIntro: t }); }));
+  function redraw() {
+    if (!cur.id || !d.Store.getSite(cur.id)) return;
+    drawHead();
+    var m = $('vdMain'); m.innerHTML = '';
+    [drawAll, drawIntro, drawSite, drawSpots, drawUpload][cur.step](m, cur.id);
   }
-  function drawSite(box, id) {
-    var s = d.Store.getSite(id), v = get(id), films = filmLines(s);
-    title(box, '2. 현장 소개 · 주의사항');
-    box.appendChild(area('작업내역', v.work, '예: MDF 벽선반 4단과 뒷판 필름', 2, function (t) { save(id, function (x) { x.work = t; }); }));
-    var f = el('div', 'vd-field'); f.appendChild(el('span', 'vd-label', '필름 넘버'));
-    if (films.length) films.forEach(function (t) { f.appendChild(el('div', 'vd-film', t)); });
-    f.appendChild(btn('btn-sm', films.length ? '필름 탭에서 고치기' : '필름 탭에서 적기', function () { d.openTab('film'); }));
-    box.appendChild(f);
-    var auto = []; finishesOf(v).forEach(function (x) { auto = auto.concat(x.care); });
-    var c = el('div', 'vd-field'); c.appendChild(el('span', 'vd-label', '조심할 것'));
-    if (auto.length) { var ul = el('ul', 'vd-care'); auto.forEach(function (t) { ul.appendChild(el('li', '', t)); }); c.appendChild(ul); }
-    else c.appendChild(el('div', 'vd-none', "위 '이미 마감된 곳'을 누르면 저절로 들어가요"));
-    box.appendChild(c);
-    box.appendChild(area('더 조심할 것', v.care, '한 줄에 하나씩', 2, function (t) { save(id, function (x) { x.care = t; }); }));
-  }
-  function drawSpots(box, id) {
-    var v = get(id);
-    title(box, '3. 핵심구역 전후', v.spots.length + '곳');
-    var set = function (pid, k, t) {
-      save(id, function (x) { x.spots.forEach(function (p) { if (p.id === pid) p[k] = t; }); });
-      if (k === 'place') drawShots(document.getElementById('vdShots'), id);
+  function drawAll(m, id) {
+    var v = get(id), sum = summary(v);
+    if (sum.beforeLeft) {
+      var now = btn('vd-now', null, function () { goStep(sum.beforeStep); }), t = el('span');
+      t.appendChild(el('b', '', '붙이기 전에 찍을 것 ' + sum.beforeLeft + '개')); t.appendChild(document.createTextNode('필름을 붙이면 다시 못 찍어요'));
+      now.appendChild(t); now.appendChild(el('i', '', '›')); m.appendChild(now);
+    }
+    var c = el('div', 'vd-card list');
+    var row = function (mark, name, state, sub, ok, step) {
+      var b = btn('vd-step' + (ok ? ' ok' : ''), null, function () { goStep(step); });
+      b.appendChild(el('i', '', mark)); b.appendChild(el('b', '', name)); b.appendChild(el('em', '', state)); b.appendChild(el('small', '', sub)); c.appendChild(b);
     };
-    v.spots.forEach(function (p, i) {
-      var w = el('div', 'vd-spot'), top = el('div', 'vd-spot-top');
-      var inp = el('input'); inp.type = 'text'; inp.value = p.place; inp.placeholder = '핵심구역 ' + (i + 1) + ' (예: 뒷판 끝과 벽지)'; inp.setAttribute('aria-label', '핵심구역 ' + (i + 1));
-      inp.addEventListener('input', function () { set(p.id, 'place', inp.value); });
-      top.appendChild(inp);
-      if (v.spots.length > 1) top.appendChild(btn('btn-sm', '빼기', function () {
-        var now = get(id).spots.filter(function (x) { return x.id === p.id; })[0] || p, done = get(id).done;
-        var has = str(now.place) || str(now.how) || Object.keys(done).some(function (k) { return k.indexOf(p.id + ':') === 0; });
-        var go = function () {
-          save(id, function (x) {
-            x.spots = x.spots.filter(function (y) { return y.id !== p.id; });
-            Object.keys(x.done).forEach(function (k) { if (k.indexOf(p.id + ':') === 0) delete x.done[k]; });
-          });
-          drawSpots(box, id); drawShots(document.getElementById('vdShots'), id);
-        };
-        if (!has) { go(); return; }
-        d.modalConfirm('핵심구역 빼기', spotName(now, i) + '에 적은 글과 촬영 체크가 지워집니다.', '빼기').then(function (ok) { if (ok) go(); });
-      }));
-      w.appendChild(top);
-      w.appendChild(area('여기는 이렇게 마감했어요', p.how, '예: 벽지 위로 넘기지 않고 옆면까지 감은 뒤 틈만 실리콘', 2, function (t) { set(p.id, 'how', t); }));
-      box.appendChild(w);
+    sum.steps.forEach(function (g) { row(g.step, g.title, g.done + '/' + g.all, g.next ? '다음: ' + g.next : '다 찍었어요', !g.next, g.step); });
+    row('↑', '사진 · 유튜브 올리기', STAGES[v.stage], linkOf(v.url) ? '유튜브 주소 있음' : '유튜브 주소 아직 없음', !!linkOf(v.url), 4);
+    m.appendChild(c);
+    m.appendChild(btn('vd-ghost', '모든 현장 영상 보기', function () { d.go('#videos'); }));
+  }
+  function shotList(m, id, step) {
+    var v = get(id), c = el('div', 'vd-card list'); c.appendChild(el('h3', '', '찍을 것'));
+    shots(v)[step - 1].list.forEach(function (x) {
+      var row = el('label', 'vd-shot'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!v.done[x.id];
+      cb.onchange = function () { setDone(id, x.id, cb.checked); };
+      row.appendChild(cb); row.appendChild(el('span', '', x.label));
+      if (x.before && !v.done[x.id]) row.appendChild(el('u', '', '붙이기 전'));
+      c.appendChild(row);
     });
-    if (v.spots.length < SPOT_MAX) box.appendChild(btn('btn-sm vd-add', '＋ 핵심구역 추가', function () {
-      save(id, function (x) { x.spots.push({ id: 'p' + Date.now().toString(36), place: '', how: '' }); });
-      drawSpots(box, id); drawShots(document.getElementById('vdShots'), id);
+    m.appendChild(c);
+  }
+  function drawIntro(m, id) {
+    m.appendChild(el('h2', '', '1. 섬세한손길 소개'));
+    var c = card('소개 글', '모든 현장 공통');
+    c.appendChild(area('소개 글', introText(), '작업 방향, 목표, 철학', 7, function (t) { d.Store.setSettings({ videoIntro: t }); }));
+    m.appendChild(c); shotList(m, id, 1);
+  }
+  function drawSite(m, id) {
+    var s = d.Store.getSite(id), v = get(id), films = filmLines(s);
+    m.appendChild(el('h2', '', '2. 현장 소개 · 주의사항'));
+    var c = card('작업내역');
+    c.appendChild(area('작업내역', v.work, '예: MDF 벽선반 4단과 뒷판 필름', 2, function (t) { save(id, function (x) { x.work = t; }); }));
+    c.appendChild(el('h3', 'gap', '필름 넘버'));
+    films.forEach(function (t) { c.appendChild(el('p', 'vd-film', t)); });
+    c.appendChild(btn('vd-ghost', films.length ? '필름 탭에서 고치기' : '필름 탭에서 적기', function () { d.openFilm(id); }));
+    m.appendChild(c);
+    var f = card('이미 마감된 곳'), chips = el('div', 'vd-chips'), care = [];
+    FINISHES.forEach(function (k) {
+      var on = v.finishes.indexOf(k.key) !== -1;
+      var b = btn(on ? 'on' : '', k.key, function () {
+        save(id, function (x) { x.finishes = on ? x.finishes.filter(function (n) { return n !== k.key; }) : x.finishes.concat([k.key]); }); redraw();
+      });
+      b.setAttribute('aria-pressed', on); chips.appendChild(b); if (on) care = care.concat(k.care);
+    });
+    f.appendChild(chips);
+    if (care.length) { var ul = el('ul'); care.forEach(function (t) { ul.appendChild(el('li', '', t)); }); f.appendChild(ul); }
+    else f.appendChild(el('p', 'vd-hint', '누르면 주의사항과 찍을 것이 저절로 들어가요'));
+    f.appendChild(el('h3', 'gap', '더 조심할 것'));
+    f.appendChild(area('더 조심할 것', v.care, '한 줄에 하나씩', 2, function (t) { save(id, function (x) { x.care = t; }); }));
+    m.appendChild(f); shotList(m, id, 2);
+  }
+  // 전·후 사진 자리 — 비었으면 넣기, 있으면 눌러서 바꾸기·내려받기·지우기
+  function slot(id, key, when, name) {
+    var zone = key + ' ' + when, list = ((media[id] || {}).list || []).filter(function (p) { return p.mine && p.구역 === zone; }), p = list[list.length - 1];
+    var pick = function (old) { pickFiles(false, function (files) { upload(id, files, zone, old); }); };
+    var b = btn(p ? 'pic' : '', p ? null : (busy && busyZone === zone ? busy : when + ' 사진 넣기'), function () {
+      if (busy) return;
+      if (!p) { pick(null); return; }
+      d.modalSheet(name + ' ' + when + ' 사진', [{ label: '다른 사진으로 바꾸기', value: 'new' }, { label: '내려받기', value: 'get' }, { label: '지우기', cls: 'danger', value: 'del' }]).then(function (a) {
+        if (a === 'new') pick(p); else if (a === 'get') download(id, p.id); else if (a === 'del') removePhoto(id, p);
+      });
+    });
+    if (p) {
+      var img = el('img'); img.src = p.작은 || p.url; img.alt = ''; b.appendChild(img); b.appendChild(el('span', '', busy && busyZone === zone ? busy : when));
+      b.setAttribute('aria-label', name + ' ' + when + ' 사진');
+    }
+    return b;
+  }
+  function drawSpots(m, id) {
+    var v = get(id);
+    m.appendChild(el('h2', '', '3. 핵심구역 전후'));
+    if ((media[id] || {}).err) m.appendChild(btn('vd-ghost vd-err', '사진을 못 불러왔어요. 다시 받기', function () { loadPhotos(id); }));
+    v.spots.concat([{ id: 'all', place: '방 전체' }]).forEach(function (p, i) {
+      var all = p.id === 'all', name = all ? '방 전체' : spotName(p, i), c = el('div', 'vd-card');
+      if (all) c.appendChild(el('h3', '', name));
+      else {
+        var top = el('div', 'vd-top'), inp = el('input'); inp.type = 'text'; inp.value = p.place; inp.placeholder = '핵심구역 ' + (i + 1) + ' (예: 뒷판 끝과 벽지)'; inp.setAttribute('aria-label', '핵심구역 ' + (i + 1));
+        inp.addEventListener('input', function () { save(id, function (x) { x.spots.forEach(function (q) { if (q.id === p.id) q.place = inp.value; }); }); });
+        top.appendChild(inp);
+        if (v.spots.length > 1) top.appendChild(btn('vd-ghost', '빼기', function () { dropSpot(id, p.id, i); }));
+        c.appendChild(top);
+      }
+      var ba = el('div', 'vd-ba'); ba.appendChild(slot(id, p.id, '전', name)); ba.appendChild(slot(id, p.id, '후', name)); c.appendChild(ba);
+      c.appendChild(el('p', 'vd-hint', '영상 찍은 것 누르기'));
+      var ck = el('div', 'vd-ck' + (all ? ' two' : ''));
+      [['before', '전'], ['work', '작업 중'], ['after', '후']].forEach(function (k) {
+        if (all && k[0] === 'work') return;
+        var key = p.id + ':' + k[0], on = !!v.done[key], b = btn(on ? 'on' : '', (on ? '✓ ' : '') + k[1], function () { setDone(id, key, !on); });
+        b.setAttribute('aria-pressed', on); ck.appendChild(b);
+      });
+      c.appendChild(ck);
+      if (!all) c.appendChild(area(name + ' 마감 설명', p.how, '여기는 이렇게 마감했어요', 2, function (t) { save(id, function (x) { x.spots.forEach(function (q) { if (q.id === p.id) q.how = t; }); }); }));
+      m.appendChild(c);
+    });
+    if (v.spots.length < SPOT_MAX) m.appendChild(btn('vd-ghost', '＋ 핵심구역 추가', function () {
+      save(id, function (x) { x.spots.push({ id: 'p' + Date.now().toString(36), place: '', how: '' }); }); redraw();
     }));
   }
+  function dropSpot(id, pid, i) {
+    var x = get(id), p = x.spots.filter(function (q) { return q.id === pid; })[0]; if (!p) return;
+    var go = function () {
+      save(id, function (y) {
+        y.spots = y.spots.filter(function (q) { return q.id !== pid; });
+        Object.keys(y.done).forEach(function (k) { if (k.indexOf(pid + ':') === 0) delete y.done[k]; });
+      }); redraw();
+    };
+    if (!str(p.place) && !str(p.how) && !Object.keys(x.done).some(function (k) { return k.indexOf(pid + ':') === 0; })) { go(); return; }
+    d.modalConfirm('핵심구역 빼기', spotName(p, i) + '에 적은 글과 촬영 체크가 지워집니다. 사진은 올리기 탭에 남아요.', '빼기').then(function (ok) { if (ok) go(); });
+  }
+  function drawUpload(m, id) {
+    var v = get(id), md = media[id] || {}, list = md.list || [];
+    m.appendChild(el('h2', '', '사진 · 유튜브 올리기'));
+    var c = card('편집할 때'), two = el('div', 'vd-two');
+    two.appendChild(btn('vd-ghost', '대본 복사', function () { d.copyText(script(d.Store.getSite(id), introText()), '대본을 복사했어요'); }));
+    var dn = btn('vd-ghost', busy && !busyZone ? busy : '사진 내려받기' + (list.length ? ' ' + list.length : ''), function () { download(id); }); dn.disabled = !!busy || !list.length;
+    two.appendChild(dn); c.appendChild(two); m.appendChild(c);
+    var g = card('진행'), chips = el('div', 'vd-chips');
+    STAGES.forEach(function (t, i) {
+      var b = btn(v.stage === i ? 'on' : '', t, function () { save(id, function (x) { x.stage = i; }); redraw(); }); b.setAttribute('aria-pressed', v.stage === i); chips.appendChild(b);
+    });
+    g.appendChild(chips); m.appendChild(g);
+    var y = card('유튜브 주소'), u = el('input'); u.type = 'url'; u.value = v.url; u.placeholder = 'https://'; u.setAttribute('aria-label', '유튜브 주소'); u.setAttribute('data-no-voice', '');
+    u.addEventListener('input', function () { save(id, function (x) { x.url = pickUrl(u.value); if (isYoutube(x.url)) x.stage = 3; }); });
+    u.addEventListener('change', redraw);   // 유튜브 주소를 넣으면 '올림'
+    y.appendChild(u);
+    if (linkOf(v.url)) { var a = el('a', 'vd-ghost vd-link', '유튜브에서 보기'); a.href = linkOf(v.url); a.target = '_blank'; a.rel = 'noopener'; y.appendChild(a); }
+    m.appendChild(y);
+    var slots = {}; v.spots.concat([{ id: 'all' }]).forEach(function (p) { slots[p.id + ' 전'] = slots[p.id + ' 후'] = 1; });
+    var rest = list.filter(function (p) { return !p.mine || !slots[p.구역]; });
+    var o = card('그 밖의 사진', rest.length ? rest.length + '장' : '');
+    if (md.err) o.appendChild(btn('vd-ghost vd-err', '사진을 못 불러왔어요. 다시 받기', function () { loadPhotos(id); }));
+    if (rest.length) {
+      var grid = el('div', 'vd-grid');
+      rest.forEach(function (p, i) {
+        var b = btn('', null, function () {
+          var items = [{ label: '내려받기', value: 'get' }]; if (p.mine) items.push({ label: '지우기', cls: 'danger', value: 'del' });
+          d.modalSheet(p.mine ? '사진' : '시공사진에서 찍은 사진', items).then(function (a) { if (a === 'get') download(id, p.id); else if (a === 'del') removePhoto(id, p); });
+        });
+        b.setAttribute('aria-label', '그 밖의 사진 ' + (i + 1));
+        var img = el('img'); img.src = p.작은 || p.url; img.alt = ''; img.loading = 'lazy'; b.appendChild(img); grid.appendChild(b);
+      });
+      o.appendChild(grid);
+    }
+    var up = btn('vd-ghost', busy && busyZone === ETC ? busy : '사진 더 넣기', function () { pickFiles(true, function (f) { upload(id, f, ETC); }); }); up.disabled = !!busy;
+    o.appendChild(up); m.appendChild(o);
+  }
+
   /* ---------- 사진 (2026-12-31 사장님: 편집하려면 내려받을 수 있어야) ---------- */
   var API = 'https://primary-production-a6fa.up.railway.app/webhook/';
-  var PHASES = ['붙이기 전', '작업 중', '끝난 뒤'];
+  var ETC = '그 밖';
   var media = {};   // 현장id → { list, at, err, loading } — 사진 주소는 두어 시간 뒤 끊겨서 저장하지 않는다
-  var phase = 0, busy = '';
-  function mediaBox(id) { var b = document.getElementById('vdMedia'); return b && b.dataset.site === id ? b : null; }
-  function redrawMedia(id) { var b = mediaBox(id); if (b) drawMedia(b, id); }
+  var busy = '', busyZone = '';
+  // 사진을 받아 오는 동안 글을 적고 있으면 다시 그리지 않는다 (커서·키보드가 사라짐)
+  function redrawMedia(id) {
+    if (cur.id !== id || $('viewVideo').hidden || cur.step < 3) return;
+    var a = document.activeElement;
+    if (a && $('vdMain').contains(a) && /^(TEXTAREA|INPUT)$/.test(a.tagName)) { a.addEventListener('blur', function () { setTimeout(function () { redrawMedia(id); }, 250); }, { once: true }); return; }
+    var y = window.scrollY; redraw(); window.scrollTo(0, y);
+  }
+  function pickFiles(many, done) {
+    var i = el('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = many; i.hidden = true; i.id = 'vdFile';
+    if ($('vdFile')) $('vdFile').remove();
+    i.onchange = function () { var f = Array.prototype.slice.call(i.files); i.remove(); if (f.length) done(f); };
+    document.body.appendChild(i); i.click();
+  }
   function newCode() {
     var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = new Uint8Array(10); crypto.getRandomValues(r);
     return Array.prototype.map.call(r, function (n) { return a[n % a.length]; }).join('');
@@ -234,12 +348,12 @@
   // 영상용 사진 + 이미 찍어 둔 시공사진(업체 공유용, 여기서는 받기만)
   function loadPhotos(id) {
     var s = d.Store.getSite(id); if (!s) return Promise.resolve([]);
-    var m = media[id] = media[id] || {}; m.loading = true; redrawMedia(id);
+    var m = media[id] = media[id] || {}; m.loading = true;
     return Promise.all([fetchList(get(id).photoCode), fetchList(s.photoShare)]).then(function (r) {
       m.list = r[0].map(function (p) { return Object.assign({ mine: true }, p); }).concat(r[1]); m.at = Date.now(); m.err = false;
     }).catch(function () { m.err = true; }).then(function () { m.loading = false; redrawMedia(id); return m.list || []; });
   }
-  // 영상 탭을 열었을 때만 사진 목록을 받는다
+  // 사진이 보이는 단계(전후·올리기)를 열었을 때만 목록을 받는다
   function opened(id) {
     var s = d.Store.getSite(id), m = media[id];
     if (!s || (m && (m.loading || (m.at && Date.now() - m.at < 600000)))) return;
@@ -257,28 +371,38 @@
       img.src = u;
     });
   }
-  function upload(id, files) {
-    files = Array.prototype.slice.call(files || []); if (!files.length || busy) return;
-    var zone = PHASES[phase], code = get(id).photoCode, fail = 0;
+  function erase(photoId) {
+    return fetch(API + 'photo-share-delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: photoId }) })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); });
+  }
+  // old 가 있으면 새 사진이 올라간 뒤에만 지운다
+  function upload(id, files, zone, old) {
+    if (!files.length || busy) return;
+    var code = get(id).photoCode, fail = 0;
     if (!code) { code = newCode(); save(id, function (x) { x.photoCode = code; }); }
     var name = d.Share.titleLine(d.Store.getSite(id)) + ' (영상용)';
+    busyZone = zone;
     files.reduce(function (p, f, i) {
-      return p.then(function () { busy = '올리는 중 ' + (i + 1) + '/' + files.length; redrawMedia(id); return shrink(f); }).then(function (data) {
+      return p.then(function () { busy = '올리는 중' + (files.length > 1 ? ' ' + (i + 1) + '/' + files.length : ''); redrawMedia(id); return shrink(f); }).then(function (data) {
         return fetch(API + 'photo-share-upload', { method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ 코드: code, 현장명: name, 구역: zone, 순서: Date.now(), 파일명: 'video_' + Date.now() + '.jpg', 이미지: data }) });
       }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); }).catch(function () { fail++; });
     }, Promise.resolve()).then(function () {
-      busy = ''; d.toast(fail ? fail + '장은 못 올렸어요. 인터넷을 확인하고 다시 올려 주세요' : zone + ' 사진 ' + files.length + '장 올렸어요'); return loadPhotos(id);
+      if (old && !fail) return erase(old.id).catch(function () { /* 옛 사진이 남아도 새 사진이 보인다 */ });
+    }).then(function () {
+      busy = busyZone = ''; d.toast(fail ? fail + '장은 못 올렸어요. 인터넷을 확인하고 다시 올려 주세요' : '사진을 올렸어요'); return loadPhotos(id);
     });
   }
   function saveBlob(blob, name) {
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
   }
-  // 파일 이름은 영문 — 크롬이 한글 이름을 'download' 로 바꾼다. 1 붙이기 전, 2 작업 중, 3 끝난 뒤, 0 시공사진
-  function fileName(p, i, iso) {
-    var k = p.mine ? PHASES.indexOf(p.구역) + 1 : 0, n = String(i + 1);
-    return 'video_' + String(iso || '').replace(/-/g, '').slice(2) + '_' + (['site', '1before', '2work', '3after'][k]) + '_' + (n.length < 2 ? '0' + n : n) + '.jpg';
+  // 파일 이름은 영문 — 크롬이 한글 이름을 'download' 로 바꾼다. 핵심구역은 spot1·spot2…, 방 전체는 all
+  function fileName(p, i, iso, spots) {
+    var n = String(i + 1), m = /^(\S+) (전|후)$/.exec(p.구역 || ''), k = m && p.mine ? (spots || []).map(function (q) { return q.id; }).indexOf(m[1]) : -1;
+    var what = !p.mine ? 'site' : p.구역 === '붙이기 전' ? 'before' : p.구역 === '작업 중' ? 'work' : p.구역 === '끝난 뒤' ? 'after'
+      : m && (k >= 0 || m[1] === 'all') ? (k >= 0 ? 'spot' + (k + 1) : 'all') + (m[2] === '전' ? '_1before' : '_2after') : 'etc';
+    return 'video_' + String(iso || '').replace(/-/g, '').slice(2) + '_' + what + '_' + (n.length < 2 ? '0' + n : n) + '.jpg';
   }
   function download(id, picked) {
     if (busy) return;
@@ -291,7 +415,7 @@
       return want.reduce(function (pr, x, n) {
         return pr.then(function () { busy = '내려받는 중 ' + (n + 1) + '/' + want.length; redrawMedia(id); return fetch(x.p.url); })
           .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
-          .then(function (b) { saveBlob(b, fileName(x.p, x.i, iso)); ok++; return new Promise(function (go) { setTimeout(go, 450); }); })   // 몰리면 크롬이 일부를 버린다
+          .then(function (b) { saveBlob(b, fileName(x.p, x.i, iso, get(id).spots)); ok++; return new Promise(function (go) { setTimeout(go, 450); }); })   // 몰리면 크롬이 일부를 버린다
           .catch(function () { fail++; });
       }, Promise.resolve());
     }).then(function () { d.toast(ok + '장 저장했어요 (다운로드 폴더)' + (fail ? ', ' + fail + '장은 실패' : '')); }, function () { d.toast('사진 목록을 못 받았어요. 잠시 뒤 다시 눌러 주세요'); })
@@ -299,63 +423,14 @@
   }
   function removePhoto(id, p) {
     d.modalConfirm('사진 지우기', '이 사진을 앱에서 지웁니다. 되돌릴 수 없어요.', '지우기').then(function (yes) {
-      if (!yes) return;
-      fetch(API + 'photo-share-delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id }) })
-        .then(function (r) { if (!r.ok) throw new Error(); d.toast('지웠어요'); return loadPhotos(id); }).catch(function () { d.toast('지우지 못했어요'); });
+      if (yes) erase(p.id).then(function () { d.toast('지웠어요'); return loadPhotos(id); }).catch(function () { d.toast('지우지 못했어요'); });
     });
   }
-  function drawMedia(box, id) {
-    box.dataset.site = id;
-    var v = get(id), m = media[id] || {}, list = m.list || [];
-    title(box, '사진', list.length ? list.length + '장' : '');
-    var chips = el('div', 'vd-chips');
-    PHASES.forEach(function (t, i) {
-      var b = btn('chip pick' + (phase === i ? ' on' : ''), t, function () { phase = i; drawMedia(box, id); }); b.setAttribute('aria-pressed', phase === i); chips.appendChild(b);
-    });
-    box.appendChild(chips);
-    var inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.hidden = true;
-    inp.onchange = function () { upload(id, inp.files); };
-    var row = el('div', 'vd-two'), up = btn('btn-sm', busy || '사진 올리기', function () { inp.click(); });
-    var dn = btn('btn-sm', '모두 내려받기', function () { download(id); });
-    up.disabled = !!busy; dn.disabled = !!busy || !list.length;
-    row.appendChild(up); row.appendChild(dn); box.appendChild(row); box.appendChild(inp);
-    if (m.err) box.appendChild(btn('btn-sm vd-add', '사진을 못 불러왔어요. 다시 받기', function () { loadPhotos(id); }));
-    else if (m.loading && !list.length) box.appendChild(el('div', 'vd-none vd-pad', '사진 불러오는 중'));
-    var groups = PHASES.map(function (t) { return [t, list.filter(function (p) { return p.mine && p.구역 === t; })]; });
-    groups.push(['시공사진에서 찍은 것', list.filter(function (p) { return !p.mine; })]);
-    groups.forEach(function (g) {
-      if (!g[1].length) return;
-      box.appendChild(el('div', 'vd-sub2', g[0] + ' ' + g[1].length + '장'));
-      var grid = el('div', 'vd-grid');
-      g[1].forEach(function (p, i) {
-        var b = btn('', null, function () {
-          var items = [{ label: '이 사진 내려받기', value: 'get' }]; if (p.mine) items.push({ label: '지우기', cls: 'danger', value: 'del' });
-          d.modalSheet(g[0] + ' 사진', items).then(function (a) { if (a === 'get') download(id, p.id); else if (a === 'del') removePhoto(id, p); });
-        });
-        b.setAttribute('aria-label', g[0] + ' 사진 ' + (i + 1));
-        var img = el('img'); img.src = p.작은 || p.url; img.alt = ''; img.loading = 'lazy'; b.appendChild(img); grid.appendChild(b);
-      });
-      box.appendChild(grid);
-    });
-  }
-  function drawEnd(box, id) {
-    var v = get(id);
-    title(box, '대본 · 진행');
-    box.appendChild(btn('btn-sm vd-copy', '대본 복사', function () { d.copyText(script(d.Store.getSite(id), introText()), '대본을 복사했어요'); }));
-    box.appendChild(el('div', 'vd-label vd-pad', '진행'));
-    var chips = el('div', 'vd-chips');
-    STAGES.forEach(function (t, i) {
-      var b = btn('chip pick' + (v.stage === i ? ' on' : ''), t, function () { save(id, function (x) { x.stage = i; }); drawEnd(box, id); });
-      b.setAttribute('aria-pressed', v.stage === i); chips.appendChild(b);
-    });
-    box.appendChild(chips);
-    var w = el('label', 'vd-field'); w.appendChild(el('span', 'vd-label', '유튜브 주소'));
-    var u = el('input'); u.type = 'url'; u.value = v.url; u.placeholder = 'https://'; u.setAttribute('data-no-voice', '');
-    u.addEventListener('input', function () { save(id, function (x) { x.url = pickUrl(u.value); if (isYoutube(x.url)) x.stage = 3; }); });
-    u.addEventListener('change', function () { drawEnd(box, id); });   // 유튜브 주소를 넣으면 '올림'
-    w.appendChild(u); box.appendChild(w);
-    if (linkOf(v.url)) { var a = el('a', 'btn-sm vd-yt2', '유튜브에서 보기'); a.href = linkOf(v.url); a.target = '_blank'; a.rel = 'noopener'; box.appendChild(a); }
-    box.appendChild(btn('btn-sm vd-add', '모든 현장 영상 보기', function () { d.go('#videos'); }));
+  function render(id, step) { cur = { id: id, step: step }; redraw(); if (step >= 3) opened(id); }
+  function wire() {
+    $('vdBack').onclick = function () { if (cur.step) goStep(0); else d.back(); };
+    $('vdPrev').onclick = function () { goStep(Math.max(0, cur.step - 1)); };
+    $('vdNext').onclick = function () { goStep((cur.step + 1) % 5); };
   }
 
   var stageFilter = -1;
@@ -368,9 +443,9 @@
     });
     body.appendChild(chips);
     var list = collect(d.Store.state.sites, stageFilter);
-    if (!list.length) body.appendChild(el('div', 'empty-state', all.length ? '여기에 해당하는 영상이 없습니다.' : "아직 시작한 영상이 없습니다. 현장을 열고 '영상' 탭에서 시작하세요."));
+    if (!list.length) body.appendChild(el('div', 'empty-state', all.length ? '여기에 해당하는 영상이 없습니다.' : "아직 시작한 영상이 없습니다. 현장을 열고 '영상' 을 눌러 시작하세요."));
     list.forEach(function (x) {
-      var s = x.site, card = el('div', 'vd-card');
+      var s = x.site, card = el('div', 'vd-item');
       var b = btn('vd-open', null, function () { d.openSite(s.id); });
       b.appendChild(el('b', '', d.Share.titleLine(s)));
       b.appendChild(el('span', 'vd-sub', [d.clientName(s), s.date ? d.Share.shortDate(s.date) : '날짜 미정'].filter(Boolean).join(' · ')));
@@ -384,10 +459,9 @@
   }
 
   return {
-    STAGES: STAGES, DEFAULT_INTRO: DEFAULT_INTRO, normalize: normalize, used: used, shots: shots, progress: progress, script: script, careLines: careLines, collect: collect, linkOf: linkOf,
-    init: function (deps) { d = deps; },
-    sections: [['vdShots', drawShots], ['vdIntro', drawIntro], ['vdSite', drawSite], ['vdSpots', drawSpots], ['vdMedia', drawMedia], ['vdEnd', drawEnd]],
-    opened: opened, isYoutube: isYoutube, pickUrl: pickUrl, fileName: fileName,
-    renderList: renderList
+    STAGES: STAGES, DEFAULT_INTRO: DEFAULT_INTRO, normalize: normalize, used: used, shots: shots, summary: summary, progress: progress, script: script, careLines: careLines, collect: collect, linkOf: linkOf,
+    isYoutube: isYoutube, pickUrl: pickUrl, fileName: fileName,
+    init: function (deps) { d = deps; wire(); },
+    render: render, renderList: renderList
   };
 });

@@ -9,12 +9,14 @@ const Video = require('../video.js');
 Store.load();
 const ids = (v) => Video.shots(v).map((g) => g.list.map((x) => x.id));
 
-// 아무것도 안 적어도 핵심구역 2곳의 전·작업·후가 나온다
-assert.deepStrictEqual(ids(null)[0], ['all:before', 'p1:before', 'p2:before', 'film']);
-assert.deepStrictEqual(ids(null)[2], ['p1:after', 'p2:after', 'all:after']);
-// 도배·바닥을 고르면 보양·커버링이 찍을 것과 주의사항에 들어간다
+// 순서대로 1 소개 · 2 현장 · 3 전후. 아무것도 안 적어도 핵심구역 2곳이 나온다
+assert.deepStrictEqual(ids(null), [['intro'], ['film'], ['p1:before', 'p1:work', 'p1:after', 'p2:before', 'p2:work', 'p2:after', 'all:before', 'all:after']]);
+// 도배·바닥을 고르면 보양·커버링이 2단계 찍을 것과 주의사항에 들어간다. 전에 체크한 것은 그대로 센다
 const v = { finishes: ['도배', '바닥'], care: '몰딩 찍힘\n', done: { 'all:before': 1, 'gone:before': 1 } };
-assert.ok(ids(v)[0].includes('cover') && ids(v)[0].includes('floor') && ids(v)[2].includes('uncover'));
+assert.deepStrictEqual(ids(v)[1], ['film', 'finished', 'cover', 'floor', 'uncover']);
+const sum = Video.summary(v);
+assert.deepStrictEqual([sum.beforeLeft, sum.beforeStep, sum.steps[2].done, sum.steps[1].next], [6, 2, 1, '필름 넘버 (롤 라벨)']);
+assert.strictEqual(Video.summary({ done: { film: 1 } }).beforeStep, 3);
 assert.strictEqual(Video.careLines(v).length, 4);
 assert.strictEqual(Video.progress(v).done, 1, '없는 컷의 체크는 세지 않는다');
 
@@ -36,5 +38,9 @@ assert.strictEqual(Video.linkOf('javascript:alert(1)'), '');
 // 유튜브 주소, 내려받는 파일 이름
 assert.ok(Video.isYoutube('https://youtu.be/abc') && Video.isYoutube('https://m.youtube.com/watch?v=a') && !Video.isYoutube('https://youtube.com.evil.kr/a'));
 assert.strictEqual(Video.pickUrl('영상 https://youtu.be/abc 입니다'), 'https://youtu.be/abc');
-assert.strictEqual(Video.fileName({ mine: true, 구역: '끝난 뒤' }, 0, '2026-12-31'), 'video_261231_3after_01.jpg');
+const fn = (p) => Video.fileName(p, 0, '2026-12-31', [{ id: 'p1' }, { id: 'px' }]);
+assert.strictEqual(fn({ mine: true, 구역: 'px 후' }), 'video_261231_spot2_2after_01.jpg');
+assert.strictEqual(fn({ mine: true, 구역: 'all 전' }), 'video_261231_all_1before_01.jpg');
+assert.strictEqual(fn({ mine: true, 구역: '끝난 뒤' }), 'video_261231_after_01.jpg');
+assert.strictEqual(fn({ 구역: '거실' }), 'video_261231_site_01.jpg');
 console.log('video ok');
