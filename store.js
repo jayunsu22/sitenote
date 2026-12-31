@@ -55,6 +55,7 @@
       tracked: [],                                             // 작업내역을 보는 팀원 이름 — 명단에 'N일차' (2026-10-24)
       checks: Share.normalizeChecks(),                         // 업체 확인 질문 (2026-11-01) — 노트북이 1주 전 업체 방에 번호 매겨 묻는다
       trip: Share.normalizeTripSettings(),                     // 🚗 내 동선 챙길 것 (12/8)
+      videoIntro: null,                                        // 🎬 영상 소개 글 (12/31) — null 이면 video.js 처음 글
       paySent: {}                                              // 💸 페이 보낸 표시 { 날짜: { 이름: 1 } } (12/10)
     };
   }
@@ -319,7 +320,7 @@
       people: state.settings.people, reviewQuestions: state.settings.reviewQuestions, reviewTags: state.settings.reviewTags,
       serviceTools: state.settings.serviceTools, taskRules: state.settings.taskRules, holds: state.settings.holds,
       taskPresets: state.settings.taskPresets, income: state.settings.income, evals: state.settings.evals, tracked: state.settings.tracked,
-      checks: state.settings.checks, trip: state.settings.trip, paySent: state.settings.paySent };
+      checks: state.settings.checks, trip: state.settings.trip, paySent: state.settings.paySent, videoIntro: state.settings.videoIntro };
   }
 
   // ---------- 거래처 ----------
@@ -785,6 +786,7 @@
     if (si.who || (si.colors || []).length) return false;
     if ((s.settleManual || []).length || Object.keys(s.settleLog || {}).length || Object.keys(s.extraDone || {}).length) return false;
     if (Object.keys(s.checks || {}).some(function (k) { return !!s.checks[k]; })) return false;
+    if (s.video) return false;   // 🎬 영상을 시작한 현장
     var used = (state.tasks || []).some(function (k) { return k && k.link && (k.link.id === s.id || k.link.siteId === s.id); });
     return !used;
   }
@@ -942,7 +944,7 @@
   // ---------- 설정 ----------
   // 서버로 보내는 설정 칸 (settingsForSync 와 같다). 나머지 — 백업키·마지막 화면·마지막 탭·
   // 달력 보기 방식 — 는 이 폰(이 브라우저)에만 둔다
-  var SYNCED_SETTINGS = ['questions', 'team', 'supplyDefaults', 'stockLow', 'filmVendors', 'people', 'reviewQuestions', 'reviewTags', 'serviceTools', 'taskRules', 'holds', 'taskPresets', 'income', 'evals', 'tracked', 'checks', 'recruitPick', 'trip', 'paySent'];
+  var SYNCED_SETTINGS = ['questions', 'team', 'supplyDefaults', 'stockLow', 'filmVendors', 'people', 'reviewQuestions', 'reviewTags', 'serviceTools', 'taskRules', 'holds', 'taskPresets', 'income', 'evals', 'tracked', 'checks', 'recruitPick', 'trip', 'paySent', 'videoIntro'];
   function setSettings(patch) {
     Object.assign(state.settings, patch);
     if (patch && patch.questions) state.settings.questions = Object.assign({}, Share.DEFAULT_QUESTIONS, patch.questions);
@@ -1078,6 +1080,7 @@
         state.settings.checks = Share.normalizeChecks(ds.checks);     // 업체 확인 질문 (2026-11-01) — 예전 백업엔 없다
         state.settings.trip = Share.normalizeTripSettings(ds.trip, Share.todayIso());   // 🚗 내 동선 (12/8)
         state.settings.paySent = Share.normalizePaySent(ds.paySent, Share.todayIso());   // 💸 페이 보낸 표시 (12/10)
+        state.settings.videoIntro = typeof ds.videoIntro === 'string' ? ds.videoIntro : null;   // 🎬 영상 소개 글 (12/31)
         state.clients = (data.clients || []).map(normalizeClient);
         // 할 일 (2026-10-14) — 옛 서버(할일 표 없음)는 tasks 를 안 준다. 그때는 폰의 할 일을 지우지 않는다
         if (Array.isArray(data.tasks)) state.tasks = normalizeTasks(data.tasks);
